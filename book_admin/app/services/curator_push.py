@@ -14,14 +14,14 @@ ADR 0002.
 from __future__ import annotations
 
 import time
-from typing import Any
-
+from collections.abc import Mapping
 from urllib.parse import quote
 
 import httpx
 import jwt
 
 from app.config.settings import settings
+from app.models.records import Record, record
 
 _CURATOR_AUD = "book_curator"
 
@@ -48,7 +48,18 @@ def _mint_service_jwt() -> str:
     return jwt.encode(claims, settings.SERVICE_JWT_SIGNING_KEY, algorithm="HS256")
 
 
-async def _request(method: str, path: str, json_body: dict[str, Any] | None = None) -> Any:
+def _refusal_detail(resp: httpx.Response) -> object:
+    """PenMyBook's ``detail`` when the refusal is a JSON object carrying one; the raw text otherwise."""
+    try:
+        body: object = resp.json()
+    except ValueError:
+        return resp.text
+    refusal = record(body)
+    return refusal.get("detail", resp.text) if refusal is not None else resp.text
+
+
+async def _request(method: str, path: str, json_body: Mapping[str, object] | None = None) -> Record:
+    """Every PenMyBook admin endpoint answers a JSON object; anything else is a failed push."""
     url = f"{settings.CURATOR_INTERNAL_URL.rstrip('/')}{path}"
     headers = {"Authorization": f"Bearer {_mint_service_jwt()}"}
     try:
@@ -57,45 +68,50 @@ async def _request(method: str, path: str, json_body: dict[str, Any] | None = No
     except httpx.HTTPError as exc:
         raise CuratorPushError(f"PenMyBook unreachable — config NOT applied: {exc}") from exc
     if resp.status_code >= 400:
-        detail: Any
-        try:
-            detail = resp.json().get("detail", resp.text)
-        except ValueError:
-            detail = resp.text
         raise CuratorPushError(
-            f"PenMyBook rejected the push ({resp.status_code}): {detail}",
+            f"PenMyBook rejected the push ({resp.status_code}): {_refusal_detail(resp)}",
             status_code=resp.status_code,
         )
-    return resp.json()
+    try:
+        body: object = resp.json()
+    except ValueError:
+        body = None
+    answer = record(body)
+    if answer is None:
+        raise CuratorPushError(
+            f"PenMyBook answered {resp.status_code} with something that is not a JSON object: {resp.text[:300]}",
+            status_code=resp.status_code,
+        )
+    return answer
 
 
-async def get_config() -> dict[str, Any]:
+async def get_config() -> Record:
     """Current operator levers + runtime overrides + env defaults."""
     return await _request("GET", "/internal/admin-config")
 
 
-async def push_operations(actor: str, changes: dict[str, Any]) -> dict[str, Any]:
+async def push_operations(actor: str, changes: Mapping[str, object]) -> Record:
     return await _request(
         "PUT", "/internal/admin-config/operations", {"actor": actor, **changes}
     )
 
 
-async def get_trusted_sites() -> dict[str, Any]:
+async def get_trusted_sites() -> Record:
     """Every runtime change to the trusted-site list."""
     return await _request("GET", "/internal/trusted-sites")
 
 
-async def put_trusted_site(actor: str, site: str, action: str, reason: str) -> dict[str, Any]:
+async def put_trusted_site(actor: str, site: str, action: str, reason: str) -> Record:
     return await _request(
         "PUT", "/internal/trusted-sites", {"actor": actor, "site": site, "action": action, "reason": reason},
     )
 
 
-async def delete_trusted_site(actor: str, site: str) -> dict[str, Any]:
+async def delete_trusted_site(actor: str, site: str) -> Record:
     return await _request("DELETE", f"/internal/trusted-sites/{quote(site, safe='')}?actor={quote(actor, safe='')}")
 
 
-async def push_section(actor: str, section: str, values: dict[str, Any]) -> dict[str, Any]:
+async def push_section(actor: str, section: str, values: Mapping[str, object]) -> Record:
     return await _request(
         "PUT", f"/internal/admin-config/{section}", {"actor": actor, "values": values}
     )

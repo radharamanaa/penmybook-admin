@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.db.repositories import admin_audit_repo, generation_stats_repo
 from app.models.admin_models import AdminSettings, AdminSettingsUpdate, AdminStatus
+from app.models.records import record
 from app.services import curator_push
 from app.services.auth import AdminPrincipal, require_admin
 from app.services.curator_push import CuratorPushError
@@ -36,7 +37,7 @@ async def _operations_from_curator() -> AdminSettings:
         config = await curator_push.get_config()
     except CuratorPushError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
-    return AdminSettings.from_doc(config.get("operations") or {})
+    return AdminSettings.from_doc(record(config.get("operations")) or {})
 
 
 @router.get("/settings", response_model=AdminSettings)

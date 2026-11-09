@@ -13,7 +13,7 @@ from app.db.repositories import admin_settings_repo
 from app.models.admin_models import AdminSettingsUpdate
 
 
-def _doc(**over) -> dict:
+def _doc(**over: object) -> dict[str, object]:
     base = {
         "_id": "singleton",
         "max_concurrent_generations": 3,

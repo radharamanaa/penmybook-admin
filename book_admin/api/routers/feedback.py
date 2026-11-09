@@ -6,12 +6,11 @@ Paths are WITHOUT the ``/admin`` prefix; ``main.py`` mounts with
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from app.db.repositories import admin_audit_repo, feedback_repo
+from app.db.repositories.feedback_repo import FeedbackPage
 from app.services.auth import AdminPrincipal, require_admin
 
 router = APIRouter()
@@ -32,7 +31,7 @@ async def list_feedback(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     _admin: AdminPrincipal = Depends(require_admin),
-) -> dict[str, Any]:
+) -> FeedbackPage:
     return await feedback_repo.list_feedback(page=page, limit=limit)
 
 
@@ -45,9 +44,10 @@ async def get_screenshot(
     if doc is None:
         raise HTTPException(status_code=404, detail="Screenshot not found")
     data = doc.get("data")
-    if data is None:
+    # Motor returns bson.Binary (a bytes subclass) — coerce to bytes for Response. Anything else is
+    # not an image this route can serve (``bytes(5)`` would be five zero bytes, not the picture).
+    if not isinstance(data, (bytes, bytearray, memoryview)):
         raise HTTPException(status_code=404, detail="Screenshot not found")
-    # Motor may return bson.Binary — coerce to bytes for Response.
     content = bytes(data)
     content_type = str(doc.get("content_type") or "application/octet-stream")
     return Response(
@@ -66,7 +66,7 @@ async def resolve_feedback(
     body: ResolveRequest,
     request: Request,
     admin: AdminPrincipal = Depends(require_admin),
-) -> dict[str, Any]:
+) -> dict[str, bool | str]:
     snapshot = await feedback_repo.get_feedback(feedback_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="Feedback not found")

@@ -9,7 +9,6 @@ read-only analytics GETs to the curator's service-auth mount
 from __future__ import annotations
 
 import time
-from typing import Any
 
 import httpx
 import jwt
@@ -56,7 +55,7 @@ def _mint_service_jwt() -> str:
 @router.get("/analytics/{path:path}")
 async def proxy_analytics(
     path: str, request: Request, _admin: AdminPrincipal = Depends(require_admin)
-) -> Any:
+) -> object:
     if not _is_allowed(path):
         raise HTTPException(status_code=404, detail=f"unknown analytics path '{path}'")
     url = f"{settings.CURATOR_INTERNAL_URL.rstrip('/')}/internal/admin/analytics/{path}"
@@ -71,4 +70,11 @@ async def proxy_analytics(
         )
     if resp.status_code >= 400:
         raise HTTPException(status_code=resp.status_code, detail=resp.text[:300])
-    return resp.json()
+    try:
+        answer: object = resp.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"PenMyBook analytics answered with something that is not JSON: {resp.text[:300]}",
+        )
+    return answer

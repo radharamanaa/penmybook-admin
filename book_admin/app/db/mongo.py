@@ -14,18 +14,19 @@ DENIED on ``bookforge.books``; never reuse it for Operations counts.
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from app.config.settings import settings
+from app.models.records import MongoClient, MongoDatabase, Record
 
-client: AsyncIOMotorClient | None = None
-feedback_client: AsyncIOMotorClient | None = None
+client: MongoClient | None = None
+feedback_client: MongoClient | None = None
 
 
-def get_motor_client() -> AsyncIOMotorClient:
+def get_motor_client() -> MongoClient:
     global client
     if client is None:
         # Explicit timeouts (Motor defaults serverSelectionTimeoutMS to 30s) so an
         # unreachable Mongo fails fast instead of stalling a uvicorn worker for 30s
         # on the first /admin/* request. Matches the other services' client setup.
-        client = AsyncIOMotorClient(
+        client = AsyncIOMotorClient[Record](
             settings.MONGODB_URL,
             serverSelectionTimeoutMS=5000,
             connectTimeoutMS=5000,
@@ -33,29 +34,33 @@ def get_motor_client() -> AsyncIOMotorClient:
     return client
 
 
-def get_db():
+def get_db() -> MongoDatabase:
     """Get the async MongoDB database instance (admin / analytics primary)."""
     return get_motor_client()[settings.MONGODB_DB_NAME]
 
 
-def get_feedback_motor_client() -> AsyncIOMotorClient:
+def get_feedback_motor_client() -> MongoClient:
     """Motor client for the feedback-scoped DocumentDB user.
 
     Falls back to ``MONGODB_URL`` when ``FEEDBACK_MONGODB_URL`` is empty (local
     docker-compose). Production MUST set the scoped URL via SSM.
+
+    ``tz_aware``: the curator stores feedback times in UTC; read back naive they reach the SPA with no
+    zone and ``new Date()`` reads them as the browser's local time (hours off outside UTC).
     """
     global feedback_client
     if feedback_client is None:
         url = settings.FEEDBACK_MONGODB_URL or settings.MONGODB_URL
-        feedback_client = AsyncIOMotorClient(
+        feedback_client = AsyncIOMotorClient[Record](
             url,
             serverSelectionTimeoutMS=5000,
             connectTimeoutMS=5000,
+            tz_aware=True,
         )
     return feedback_client
 
 
-def get_app_db():
+def get_app_db() -> MongoDatabase:
     """App DB (`bookforge`) for books / generation_tasks / active_generations.
 
     Primary admin URI (``MONGODB_URL``) pinned to ``APP_MONGODB_DB_NAME``.
@@ -65,12 +70,12 @@ def get_app_db():
     return get_motor_client()[settings.APP_MONGODB_DB_NAME]
 
 
-def get_feedback_db():
+def get_feedback_db() -> MongoDatabase:
     """App DB (`bookforge`) via the feedback-scoped client — NOT ``get_app_db()``."""
     return get_feedback_motor_client()[settings.APP_MONGODB_DB_NAME]
 
 
-def close_db():
+def close_db() -> None:
     global client, feedback_client
     if client is not None:
         client.close()

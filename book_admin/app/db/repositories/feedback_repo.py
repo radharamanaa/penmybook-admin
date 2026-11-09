@@ -6,9 +6,10 @@ creds). Never touch screenshot bytes in list projections.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TypedDict
 
 from app.db.mongo import get_feedback_db
+from app.models.records import Record
 
 _FEEDBACK = "feedback"
 _SCREENSHOTS = "feedback_screenshots"
@@ -34,7 +35,14 @@ _LIST_PROJECTION = {
 }
 
 
-async def list_feedback(*, page: int, limit: int) -> dict[str, Any]:
+class FeedbackPage(TypedDict):
+    items: list[Record]
+    total: int
+    page: int
+    limit: int
+
+
+async def list_feedback(*, page: int, limit: int) -> FeedbackPage:
     """Newest-first page of feedback metadata (no screenshot bytes)."""
     page = max(1, page)
     limit = max(1, min(limit, 100))
@@ -51,7 +59,7 @@ async def list_feedback(*, page: int, limit: int) -> dict[str, Any]:
     return {"items": items, "total": total, "page": page, "limit": limit}
 
 
-async def get_feedback(feedback_id: str) -> dict[str, Any] | None:
+async def get_feedback(feedback_id: str) -> Record | None:
     """Return the parent feedback doc (snapshot for audit), or None."""
     db = get_feedback_db()
     doc = await db[_FEEDBACK].find_one(
@@ -61,7 +69,7 @@ async def get_feedback(feedback_id: str) -> dict[str, Any] | None:
     return doc
 
 
-async def get_screenshot(screenshot_id: str) -> dict[str, Any] | None:
+async def get_screenshot(screenshot_id: str) -> Record | None:
     """Return one child doc including ``data`` bytes + ``content_type``."""
     db = get_feedback_db()
     return await db[_SCREENSHOTS].find_one(

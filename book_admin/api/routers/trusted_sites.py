@@ -11,12 +11,13 @@ after it is confirmed.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.db.repositories import admin_audit_repo
+from app.models.records import Record, record
 from app.services import curator_push
 from app.services.auth import AdminPrincipal, require_admin
 from app.services.curator_push import CuratorPushError
@@ -44,7 +45,7 @@ def _client_ip(request: Request) -> str | None:
 
 
 @router.get("/trusted-sites")
-async def list_trusted_sites(_admin: AdminPrincipal = Depends(require_admin)) -> dict[str, Any]:
+async def list_trusted_sites(_admin: AdminPrincipal = Depends(require_admin)) -> Record:
     try:
         return await curator_push.get_trusted_sites()
     except CuratorPushError as exc:
@@ -54,14 +55,16 @@ async def list_trusted_sites(_admin: AdminPrincipal = Depends(require_admin)) ->
 @router.put("/trusted-sites")
 async def put_trusted_site(
     body: TrustedSitePut, request: Request, admin: AdminPrincipal = Depends(require_admin),
-) -> dict[str, Any]:
+) -> Record:
     try:
         result = await curator_push.put_trusted_site(admin.email, body.site, body.action, body.reason)
     except CuratorPushError as exc:
         raise _as_http(exc) from exc
+    applied = record(result.get("applied"))
     await admin_audit_repo.record(
         actor_uuid=admin.admin_uuid, actor_email=admin.email, action=f"trusted_sites.{body.action}",
-        target=_AUDIT_TARGET, new=result.get("applied", body.model_dump()), client_ip=_client_ip(request),
+        target=_AUDIT_TARGET, new=applied if applied is not None else body.model_dump(),
+        client_ip=_client_ip(request),
     )
     return result
 
@@ -69,7 +72,7 @@ async def put_trusted_site(
 @router.delete("/trusted-sites/{site}")
 async def delete_trusted_site(
     site: str, request: Request, admin: AdminPrincipal = Depends(require_admin),
-) -> dict[str, Any]:
+) -> Record:
     try:
         result = await curator_push.delete_trusted_site(admin.email, site)
     except CuratorPushError as exc:

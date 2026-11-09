@@ -14,12 +14,13 @@ failed push surfaces as 502/422 and nothing is recorded as applied.
 
 from __future__ import annotations
 
-from typing import Any
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.db.repositories import admin_audit_repo
+from app.models.records import Record, record
 from app.services import curator_push
 from app.services.auth import AdminPrincipal, require_admin
 from app.services.curator_push import CuratorPushError
@@ -30,7 +31,16 @@ _SECTIONS = ("tiers", "safety", "moderation", "budgets", "cost_rates")
 
 
 class SectionPut(BaseModel):
-    values: dict[str, Any] = Field(min_length=1)
+    values: Record = Field(min_length=1)
+
+
+def _json_can_carry(values: Record) -> bool:
+    """Python's JSON reader accepts NaN / Infinity, which JSON (and so the push) cannot carry."""
+    try:
+        json.dumps(values, allow_nan=False)
+    except ValueError:
+        return False
+    return True
 
 
 def _client_ip(request: Request) -> str | None:
@@ -38,7 +48,7 @@ def _client_ip(request: Request) -> str | None:
 
 
 @router.get("/config")
-async def read_config(_admin: AdminPrincipal = Depends(require_admin)) -> dict[str, Any]:
+async def read_config(_admin: AdminPrincipal = Depends(require_admin)) -> Record:
     try:
         return await curator_push.get_config()
     except CuratorPushError as exc:
@@ -51,9 +61,12 @@ async def put_config_section(
     body: SectionPut,
     request: Request,
     admin: AdminPrincipal = Depends(require_admin),
-) -> dict[str, Any]:
+) -> Record:
     if section not in _SECTIONS:
         raise HTTPException(status_code=404, detail=f"unknown section '{section}'")
+    if not _json_can_carry(body.values):
+        # Refused here: the push would fail with a 500, and a 422 body cannot echo the value back.
+        raise HTTPException(status_code=422, detail="knob values must be finite numbers, text or true/false")
     try:
         result = await curator_push.push_section(admin.email, section, body.values)
     except CuratorPushError as exc:
@@ -63,12 +76,13 @@ async def put_config_section(
             raise HTTPException(status_code=422, detail=str(exc))
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
     # Push confirmed → now (and only now) record the audit row.
+    applied = record(result.get("applied"))
     await admin_audit_repo.record(
         actor_uuid=admin.admin_uuid,
         actor_email=admin.email,
         action=f"config.{section}",
         target="runtime_config",
-        new=result.get("applied", body.values),
+        new=applied if applied is not None else body.values,
         client_ip=_client_ip(request),
     )
     return result

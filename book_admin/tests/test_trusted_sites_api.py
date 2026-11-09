@@ -35,7 +35,7 @@ def _client() -> TestClient:
     return TestClient(app)
 
 
-def _auth() -> dict:
+def _auth() -> dict[str, str]:
     return {"Authorization": f"Bearer {issue_token(admin_uuid=_UUID, email='admin@x', token_version=0, role='admin')}"}
 
 

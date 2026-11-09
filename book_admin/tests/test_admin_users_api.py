@@ -37,12 +37,12 @@ def _app() -> FastAPI:
     return app
 
 
-def _auth() -> dict:
+def _auth() -> dict[str, str]:
     token = issue_token(admin_uuid=_UUID, email="admin@x", token_version=0)
     return {"Authorization": f"Bearer {token}"}
 
 
-def _doc(uuid: str = _OTHER, email: str = "second@x") -> dict:
+def _doc(uuid: str = _OTHER, email: str = "second@x") -> dict[str, object]:
     return {
         "admin_uuid": uuid,
         "email": email,

@@ -7,21 +7,38 @@ these — it only reports them.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from app.db.mongo import get_app_db
+from app.models.records import whole_number
 
 _ACTIVE_GENERATIONS_ID = "counter"
 
 
-async def get_status_counts() -> dict:
+class StatusCounts(TypedDict):
+    counts_by_status: dict[str, int]
+    active_generation_slots: int
+    pending_tasks: int
+    processing_tasks: int
+
+
+async def get_status_counts() -> StatusCounts:
     db = get_app_db()
 
     rows = await db.books.aggregate(
         [{"$group": {"_id": "$status", "count": {"$sum": 1}}}]
     ).to_list(length=None)
-    counts_by_status = {r["_id"]: r["count"] for r in rows if r.get("_id")}
+    # A status that is not text (a damaged book) is left out: AdminStatus keys are text, and one bad
+    # book must not take the whole status panel down.
+    counts_by_status: dict[str, int] = {}
+    for row in rows:
+        status, count = row.get("_id"), whole_number(row.get("count"))
+        if isinstance(status, str) and status and count is not None:
+            counts_by_status[status] = count
 
     slot_doc = await db.active_generations.find_one({"_id": _ACTIVE_GENERATIONS_ID})
-    active_generation_slots = int(slot_doc["count"]) if slot_doc and "count" in slot_doc else 0
+    slot_count = whole_number(slot_doc.get("count")) if slot_doc is not None else None
+    active_generation_slots = slot_count if slot_count is not None else 0
 
     pending_tasks = await db.generation_tasks.count_documents({"status": "pending"})
     processing_tasks = await db.generation_tasks.count_documents({"status": "processing"})

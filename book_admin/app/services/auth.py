@@ -21,7 +21,6 @@ import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
 
 import bcrypt
 import jwt
@@ -30,6 +29,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config.settings import settings
 from app.db.repositories import admin_users_repo
+from app.models.records import Record, whole_number
 
 _ALGORITHM = "HS256"
 _bearer = HTTPBearer(auto_error=False)
@@ -64,7 +64,7 @@ def issue_token(
     *, admin_uuid: str, email: str, token_version: int, role: str = "admin"
 ) -> str:
     now = datetime.now(timezone.utc)
-    claims: dict[str, Any] = {
+    claims: Record = {
         "sub": admin_uuid,
         "email": email,
         "role": role,
@@ -78,7 +78,7 @@ def issue_token(
     return jwt.encode(claims, settings.ADMIN_JWT_SECRET, algorithm=_ALGORITHM)
 
 
-def decode_token(token: str) -> dict[str, Any]:
+def decode_token(token: str) -> Record:
     """Decode + validate (signature, exp, aud, iss; HS256 only).
 
     Raises jwt.InvalidTokenError on any problem.
@@ -121,6 +121,8 @@ async def require_admin(
     user = await admin_users_repo.get_by_uuid(admin_uuid)
     if user is None:
         raise _unauthorized("Admin account no longer exists")
-    if int(payload.get("ver", -1)) != int(user.get("token_version", 0)):
+    # Both versions are whole numbers this service wrote; anything else cannot match a live token.
+    token_version = whole_number(payload.get("ver"))
+    if token_version is None or token_version != whole_number(user.get("token_version", 0)):
         raise _unauthorized("Token has been revoked")
     return AdminPrincipal(admin_uuid=admin_uuid, email=str(user.get("email", "")))

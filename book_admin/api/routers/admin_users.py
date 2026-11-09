@@ -111,4 +111,4 @@ async def list_audit_entries(
     _admin: AdminPrincipal = Depends(require_admin),
 ) -> list[AuditEntryView]:
     entries = await admin_audit_repo.list_entries(limit=limit, before=before, action=action)
-    return [AuditEntryView(**{k: v for k, v in e.items() if k != "_id"}) for e in entries]
+    return [AuditEntryView.model_validate({k: v for k, v in e.items() if k != "_id"}) for e in entries]

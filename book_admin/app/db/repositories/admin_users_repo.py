@@ -19,21 +19,25 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from pymongo import ReturnDocument
+from pymongo.errors import OperationFailure
+
 from app.config.settings import settings
 from app.db.mongo import get_db
+from app.models.records import Record, whole_number
 
 
-async def get_by_email(email: str) -> dict | None:
+async def get_by_email(email: str) -> Record | None:
     db = get_db()
     return await db.admin_users.find_one({"email": email})
 
 
-async def get_by_uuid(admin_uuid: str) -> dict | None:
+async def get_by_uuid(admin_uuid: str) -> Record | None:
     db = get_db()
     return await db.admin_users.find_one({"admin_uuid": admin_uuid})
 
 
-async def list_admins() -> list[dict]:
+async def list_admins() -> list[Record]:
     db = get_db()
     cursor = db.admin_users.find(
         {}, {"password_hash": 0}
@@ -69,13 +73,13 @@ async def upsert_admin(email: str, password_hash: str, role: str = "admin") -> N
     )
 
 
-async def create_admin(email: str, password_hash: str) -> dict:
+async def create_admin(email: str, password_hash: str) -> Record:
     """Create a new admin (portal CRUD). Fails if the email already exists."""
     db = get_db()
     existing = await db.admin_users.find_one({"email": email})
     if existing is not None:
         raise ValueError("admin with this email already exists")
-    doc = {
+    doc: Record = {
         "admin_uuid": str(uuid.uuid4()),
         "email": email,
         "password_hash": password_hash,
@@ -132,30 +136,89 @@ async def bump_token_version(admin_uuid: str) -> None:
 # ───────────────────────── login lockout (D7) ─────────────────────────
 
 
-def is_locked(user: dict, now: datetime | None = None) -> bool:
+def is_locked(user: Record, now: datetime | None = None) -> bool:
     locked_until = user.get("locked_until")
     if locked_until is None:
         return False
+    if not isinstance(locked_until, datetime):
+        # Only this module writes the field (a datetime or None). Anything else is a damaged
+        # record: refuse the login loudly rather than guess whether the account is locked.
+        raise TypeError(f"admin_users.locked_until is {type(locked_until).__name__}, not a datetime")
     now = now or datetime.now(timezone.utc)
     if locked_until.tzinfo is None:
         locked_until = locked_until.replace(tzinfo=timezone.utc)
     return locked_until > now
 
 
-async def record_failed_login(email: str) -> None:
-    """Increment the failure counter; trip the lock at the configured ceiling."""
+_TYPE_MISMATCH = 14  # Mongo: "Cannot apply $inc to a value of non-numeric type"
+
+
+async def _repair_failure_count(email: str) -> Record | None:
+    """A stored count that is not a number, as ``$inc`` found it: rewrite it as a real number (the
+    count a whole-number text held, else 0) plus this failure, so the lockout still trips (code
+    review, 7 Nov 2026; old read-then-int() took a "2"). Compare-and-set on the value read, so a
+    concurrent repair or increment is never overwritten; if it moved on, count this failure with
+    the ordinary ``$inc`` (second external review R2)."""
     db = get_db()
-    user = await db.admin_users.find_one({"email": email})
+    current = await db.admin_users.find_one({"email": email}, {"failed_login_attempts": 1})
+    if current is None:
+        return None
+    stored = current.get("failed_login_attempts")
+    if isinstance(stored, int) and not isinstance(stored, bool):
+        # Already a number: someone repaired it meanwhile; count this failure normally.
+        return await db.admin_users.find_one_and_update(
+            {"email": email}, {"$inc": {"failed_login_attempts": 1}}, return_document=ReturnDocument.AFTER,
+        )
+    count = int(stored) if isinstance(stored, str) and stored.strip().isdigit() else 0
+    repaired = await db.admin_users.find_one_and_update(
+        {"email": email, "failed_login_attempts": stored},
+        {"$set": {"failed_login_attempts": count + 1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if repaired is not None:
+        return repaired
+    return await db.admin_users.find_one_and_update(
+        {"email": email}, {"$inc": {"failed_login_attempts": 1}}, return_document=ReturnDocument.AFTER,
+    )
+
+
+async def record_failed_login(email: str) -> None:
+    """Increment the failure counter; trip the lock at the configured ceiling.
+
+    The count is one atomic ``$inc``: a read-then-write lost the increments of failed logins that
+    arrived together, so parallel guesses never reached the ceiling.
+    """
+    db = get_db()
+    try:
+        user = await db.admin_users.find_one_and_update(
+            {"email": email},
+            {"$inc": {"failed_login_attempts": 1}},
+            return_document=ReturnDocument.AFTER,
+        )
+    except OperationFailure as exc:
+        # Only Mongo's "not a number" refusal is repaired (second external review R2, 8 Nov 2026:
+        # a failover or timeout is also an OperationFailure and must stay an error, never reset a
+        # healthy count).
+        if exc.code != _TYPE_MISMATCH:
+            raise
+        user = await _repair_failure_count(email)
     if user is None:
         return  # unknown email — nothing to lock (response is the same 401)
-    failures = int(user.get("failed_login_attempts", 0)) + 1
-    update: dict = {"$set": {"failed_login_attempts": failures}}
-    if failures >= settings.ADMIN_LOGIN_MAX_FAILURES:
-        update["$set"]["locked_until"] = datetime.now(timezone.utc) + timedelta(
-            minutes=settings.ADMIN_LOGIN_LOCKOUT_MIN
-        )
-        update["$set"]["failed_login_attempts"] = 0
-    await db.admin_users.update_one({"email": email}, update)
+    failures = whole_number(user.get("failed_login_attempts"))
+    if failures is None or failures < settings.ADMIN_LOGIN_MAX_FAILURES:
+        return
+    # The lock applies only while the count is still at the ceiling: a successful login that reset it
+    # between the two writes must not be locked out afterwards (external review M2, 7 Nov 2026).
+    await db.admin_users.update_one(
+        {"email": email, "failed_login_attempts": {"$gte": settings.ADMIN_LOGIN_MAX_FAILURES}},
+        {
+            "$set": {
+                "locked_until": datetime.now(timezone.utc)
+                + timedelta(minutes=settings.ADMIN_LOGIN_LOCKOUT_MIN),
+                "failed_login_attempts": 0,
+            }
+        },
+    )
 
 
 async def record_successful_login(email: str) -> None:

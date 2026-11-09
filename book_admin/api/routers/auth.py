@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from app.config.settings import settings
 from app.db.repositories import admin_audit_repo, admin_users_repo
 from app.models.admin_models import LoginRequest, TokenResponse
+from app.models.records import text, whole_number
 from app.services.auth import AdminPrincipal, issue_token, require_admin, verify_password
 
 router = APIRouter()
@@ -30,7 +31,7 @@ async def login(body: LoginRequest, request: Request) -> TokenResponse:
     # otherwise the lock does nothing against an attacker who finds it.
     if user is not None and admin_users_repo.is_locked(user):
         await admin_audit_repo.record(
-            actor_uuid=user.get("admin_uuid", ""),
+            actor_uuid=text(user.get("admin_uuid")),
             actor_email=body.email,
             action="auth.login",
             target=body.email,
@@ -44,10 +45,11 @@ async def login(body: LoginRequest, request: Request) -> TokenResponse:
         )
 
     # Same 401 for unknown-user and bad-password — don't leak which emails exist.
-    if user is None or not await verify_password(body.password, user.get("password_hash", "")):
+    # A record with no usable hash (null, not text) is a failed login, never a 500.
+    if user is None or not await verify_password(body.password, text(user.get("password_hash"))):
         await admin_users_repo.record_failed_login(body.email)
         await admin_audit_repo.record(
-            actor_uuid=(user or {}).get("admin_uuid", ""),
+            actor_uuid=text(user.get("admin_uuid")) if user is not None else "",
             actor_email=body.email,
             action="auth.login",
             target=body.email,
@@ -59,12 +61,16 @@ async def login(body: LoginRequest, request: Request) -> TokenResponse:
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
         )
 
+    token_version = whole_number(user.get("token_version", 0))
+    if token_version is None:
+        raise TypeError("admin_users.token_version is not a whole number")
     await admin_users_repo.record_successful_login(body.email)
     token = issue_token(
         admin_uuid=str(user["admin_uuid"]),
         email=body.email,
-        token_version=int(user.get("token_version", 0)),
-        role=user.get("role", "admin"),
+        token_version=token_version,
+        # A non-text role is signed as "" (require_admin then refuses it), never upgraded to admin.
+        role=text(user.get("role", "admin")),
     )
     await admin_audit_repo.record(
         actor_uuid=str(user["admin_uuid"]),

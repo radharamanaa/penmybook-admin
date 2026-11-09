@@ -22,10 +22,11 @@ Row shape:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
-from typing import Any
 
 from app.db.mongo import get_db
+from app.models.records import Record
 
 
 async def record(
@@ -35,8 +36,8 @@ async def record(
     action: str,
     target: str,
     outcome: str = "allow",
-    old: dict[str, Any] | None = None,
-    new: dict[str, Any] | None = None,
+    old: Mapping[str, object] | None = None,
+    new: Mapping[str, object] | None = None,
     detail: str = "",
     client_ip: str | None = None,
 ) -> None:
@@ -58,9 +59,9 @@ async def record(
 
 async def list_entries(
     *, limit: int = 50, before: datetime | None = None, action: str | None = None
-) -> list[dict]:
+) -> list[Record]:
     """Newest-first keyset pagination (`before` = the last seen ts)."""
-    query: dict[str, Any] = {}
+    query: Record = {}
     if before is not None:
         query["ts"] = {"$lt": before}
     if action:
@@ -68,4 +69,13 @@ async def list_entries(
     cursor = (
         get_db().admin_audit_log.find(query).sort("ts", -1).limit(max(1, min(limit, 200)))
     )
-    return [doc async for doc in cursor]
+    return [_with_utc_ts(doc) async for doc in cursor]
+
+
+def _with_utc_ts(doc: Record) -> Record:
+    """The row with its ``ts`` marked UTC (stored UTC, read back without a zone), so the audit
+    screen's "When" column carries its offset instead of an unlabelled time (release check, 7 Nov 2026)."""
+    ts = doc.get("ts")
+    if isinstance(ts, datetime) and ts.tzinfo is None:
+        return {**doc, "ts": ts.replace(tzinfo=timezone.utc)}
+    return doc

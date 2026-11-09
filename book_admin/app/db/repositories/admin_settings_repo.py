@@ -15,11 +15,12 @@ from pymongo import ReturnDocument
 from app.config.settings import settings
 from app.db.mongo import get_db
 from app.models.admin_models import AdminSettings, AdminSettingsUpdate
+from app.models.records import Record
 
 SINGLETON_ID = "singleton"
 
 
-def _seed_defaults() -> dict:
+def _seed_defaults() -> Record:
     return {
         "max_concurrent_generations": settings.DEFAULT_MAX_CONCURRENT_GENERATIONS,
         "llm_quota_available": True,

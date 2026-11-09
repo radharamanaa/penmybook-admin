@@ -7,11 +7,13 @@ caller can flip one lever without resending the others.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field
 
 from app.config.settings import settings
+from app.models.records import Record
 
 
 class AdminSettings(BaseModel):
@@ -29,20 +31,23 @@ class AdminSettings(BaseModel):
     updated_at: datetime
 
     @classmethod
-    def from_doc(cls, doc: dict) -> "AdminSettings":
+    def from_doc(cls, doc: Mapping[str, object]) -> "AdminSettings":
         # Defensive .get() with defaults: the worker's mark_quota_unavailable may
         # create the singleton with ONLY llm_quota_available/updated_* set (it
         # upserts on an outage even if book_admin never seeded the doc). Bare key
         # access would KeyError and 500 the dashboard; fall back to the same safe
         # defaults the worker/curator read paths use.
-        return cls(
-            max_concurrent_generations=int(
-                doc.get("max_concurrent_generations", settings.DEFAULT_MAX_CONCURRENT_GENERATIONS)
-            ),
-            llm_quota_available=bool(doc.get("llm_quota_available", True)),
-            generation_paused=bool(doc.get("generation_paused", False)),
-            updated_by=doc.get("updated_by", "system"),
-            updated_at=doc.get("updated_at") or datetime.now(timezone.utc),
+        max_concurrent = doc.get("max_concurrent_generations", settings.DEFAULT_MAX_CONCURRENT_GENERATIONS)
+        if not isinstance(max_concurrent, (int, float, str)):
+            raise TypeError(f"max_concurrent_generations is {type(max_concurrent).__name__}, not a number")
+        return cls.model_validate(
+            {
+                "max_concurrent_generations": int(max_concurrent),
+                "llm_quota_available": bool(doc.get("llm_quota_available", True)),
+                "generation_paused": bool(doc.get("generation_paused", False)),
+                "updated_by": doc.get("updated_by", "system"),
+                "updated_at": doc.get("updated_at") or datetime.now(timezone.utc),
+            }
         )
 
 
@@ -81,12 +86,14 @@ class AdminUserView(BaseModel):
     created_at: datetime
 
     @classmethod
-    def from_doc(cls, doc: dict) -> "AdminUserView":
-        return cls(
-            admin_uuid=doc.get("admin_uuid", ""),
-            email=doc.get("email", ""),
-            role=doc.get("role", "admin"),
-            created_at=doc.get("created_at") or datetime.now(timezone.utc),
+    def from_doc(cls, doc: Mapping[str, object]) -> "AdminUserView":
+        return cls.model_validate(
+            {
+                "admin_uuid": doc.get("admin_uuid", ""),
+                "email": doc.get("email", ""),
+                "role": doc.get("role", "admin"),
+                "created_at": doc.get("created_at") or datetime.now(timezone.utc),
+            }
         )
 
 
@@ -105,8 +112,8 @@ class AuditEntryView(BaseModel):
     action: str
     target: str
     outcome: str
-    old: dict | None = None
-    new: dict | None = None
+    old: Record | None = None
+    new: Record | None = None
     detail: str = ""
     client_ip: str | None = None
     ts: datetime

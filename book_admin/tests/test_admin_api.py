@@ -31,12 +31,12 @@ def _app() -> FastAPI:
     return app
 
 
-def _auth() -> dict:
+def _auth() -> dict[str, str]:
     token = issue_token(admin_uuid=_UUID, email="admin@x", token_version=0, role="admin")
     return {"Authorization": f"Bearer {token}"}
 
 
-def _ops(**over) -> dict:
+def _ops(**over: object) -> dict[str, object]:
     """The `operations` block as the curator's GET /internal/admin-config returns
     it (book_admin reads the levers from there — the source of truth)."""
     base = dict(
@@ -50,7 +50,7 @@ def _ops(**over) -> dict:
     return base
 
 
-def _config(**over) -> dict:
+def _config(**over: object) -> dict[str, object]:
     return {"operations": _ops(**over)}
 
 

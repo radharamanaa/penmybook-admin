@@ -26,7 +26,7 @@ def _app() -> FastAPI:
     app.include_router(auth_router, prefix="/admin/auth")
 
     @app.get("/admin/ping")
-    async def ping(admin: AdminPrincipal = Depends(require_admin)) -> dict:
+    async def ping(admin: AdminPrincipal = Depends(require_admin)) -> dict[str, str]:
         return {"admin": admin.email, "uuid": admin.admin_uuid}
 
     return app
@@ -37,7 +37,7 @@ def _user(
     role: str = "admin",
     token_version: int = 0,
     locked_until: datetime | None = None,
-) -> dict:
+) -> dict[str, object]:
     return {
         "admin_uuid": _UUID,
         "email": "admin@x",
