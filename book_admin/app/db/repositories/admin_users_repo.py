@@ -16,6 +16,7 @@ Document shape (decision log D16):
 
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -169,7 +170,9 @@ async def _repair_failure_count(email: str) -> Record | None:
         return await db.admin_users.find_one_and_update(
             {"email": email}, {"$inc": {"failed_login_attempts": 1}}, return_document=ReturnDocument.AFTER,
         )
-    count = int(stored) if isinstance(stored, str) and stored.strip().isdigit() else 0
+    text = stored.strip() if isinstance(stored, str) else ""
+    # isascii + isdecimal: "²".isdigit() is True but int("²") raises (test audit, 10 Nov 2026).
+    count = int(text) if text.isascii() and text.isdecimal() else 0
     repaired = await db.admin_users.find_one_and_update(
         {"email": email, "failed_login_attempts": stored},
         {"$set": {"failed_login_attempts": count + 1}},
@@ -180,6 +183,30 @@ async def _repair_failure_count(email: str) -> Record | None:
     return await db.admin_users.find_one_and_update(
         {"email": email}, {"$inc": {"failed_login_attempts": 1}}, return_document=ReturnDocument.AFTER,
     )
+
+
+async def _normalise_counted_failure(email: str, counted: object) -> Record | None:
+    """``$inc`` already counted this failure on a stored number that is not a whole count (2.5, NaN,
+    infinity): set it to the whole part, or 1 when it has none. Compare-and-set on the value read
+    (NaN never equals itself in a query, so a non-finite value is matched by type); if the count
+    moved on meanwhile, the newer document is returned unchanged."""
+    if isinstance(counted, float) and math.isfinite(counted):
+        count = max(int(counted), 1)
+        match: dict[str, object] = {"failed_login_attempts": counted}
+    else:
+        count = 1
+        # Matched by type: NaN never equals itself. Only "double" (DocumentDB support for "decimal"
+        # is unproven, and an unsupported query would turn every failed login into a 500).
+        match = {"failed_login_attempts": {"$type": "double"}}
+    db = get_db()
+    repaired = await db.admin_users.find_one_and_update(
+        {"email": email, **match},
+        {"$set": {"failed_login_attempts": count}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if repaired is not None:
+        return repaired
+    return await db.admin_users.find_one({"email": email}, {"failed_login_attempts": 1, "locked_until": 1})
 
 
 async def record_failed_login(email: str) -> None:
@@ -205,6 +232,11 @@ async def record_failed_login(email: str) -> None:
     if user is None:
         return  # unknown email — nothing to lock (response is the same 401)
     failures = whole_number(user.get("failed_login_attempts"))
+    if failures is None:
+        # $inc accepts any number, so a stored 2.5, NaN or infinity came back still not a count and
+        # the lockout could never trip (test audit, 10 Nov 2026): rewrite it as one.
+        user = await _normalise_counted_failure(email, user.get("failed_login_attempts"))
+        failures = whole_number(user.get("failed_login_attempts")) if user is not None else None
     if failures is None or failures < settings.ADMIN_LOGIN_MAX_FAILURES:
         return
     # The lock applies only while the count is still at the ceiling: a successful login that reset it

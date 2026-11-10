@@ -9,7 +9,7 @@ back without its zone).
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -401,3 +401,107 @@ async def test_a_failover_during_a_failed_login_never_resets_the_count() -> None
         await admin_users_repo.record_failed_login("admin@x")
     assert users.doc["failed_login_attempts"] == 4
 
+
+
+class _MongoLikeAdminUsers:
+    """A fake ``admin_users`` that honours the query filter the way Mongo does for the shapes the
+    lockout uses (exact value, ``$gte``, ``$type`` double/decimal inside ``$or``), accepts ``$inc``
+    on any number (NaN and infinity included) and refuses it on anything else with code 14. Test
+    audit, 10 Nov 2026: the earlier fakes ignored the filter, so a compare-and-set was never tested."""
+
+    def __init__(self, stored: object) -> None:
+        self.doc: dict[str, object] = {"email": "admin@x", "failed_login_attempts": stored, "locked_until": None}
+        self.before_cas: "Callable[[], None] | None" = None
+
+    def _matches(self, query: Mapping[str, object]) -> bool:
+        for field, wanted in query.items():
+            if field == "$or":
+                assert isinstance(wanted, list)
+                if not any(self._matches(branch) for branch in wanted):
+                    return False
+                continue
+            value = self.doc.get(field)
+            if isinstance(wanted, dict) and "$gte" in wanted:
+                bound = wanted["$gte"]
+                assert isinstance(bound, int)
+                if not (isinstance(value, (int, float)) and not isinstance(value, bool) and value >= bound):
+                    return False
+            elif isinstance(wanted, dict) and "$type" in wanted:
+                if not (wanted["$type"] == "double" and isinstance(value, float)):
+                    return False
+            elif value != wanted or isinstance(value, bool) != isinstance(wanted, bool):
+                return False
+        return True
+
+    async def find_one(self, query: Mapping[str, object], *_args: object) -> "dict[str, object] | None":
+        return dict(self.doc) if self._matches(query) else None
+
+    async def find_one_and_update(
+        self, query: Mapping[str, object], update: Mapping[str, Mapping[str, object]], **_kwargs: object
+    ) -> "dict[str, object] | None":
+        if "$set" in update and "failed_login_attempts" in query and self.before_cas is not None:
+            self.before_cas()  # another request moves the count on between the read and the write
+            self.before_cas = None
+        if not self._matches(query):
+            return None
+        self._apply(update)
+        return dict(self.doc)
+
+    async def update_one(self, query: Mapping[str, object], update: Mapping[str, Mapping[str, object]]) -> None:
+        if self._matches(query):
+            self._apply(update)
+
+    def _apply(self, update: Mapping[str, Mapping[str, object]]) -> None:
+        from pymongo.errors import OperationFailure
+
+        for field, step in update.get("$inc", {}).items():
+            current = self.doc.get(field, 0)
+            if not isinstance(current, (int, float)) or isinstance(current, bool):
+                raise OperationFailure("Cannot apply $inc to a value of non-numeric type", code=14)
+            assert isinstance(step, int)
+            self.doc[field] = current + step
+        self.doc.update(update.get("$set", {}))
+
+
+async def _one_failed_login(users: _MongoLikeAdminUsers, ceiling: int) -> None:
+    db = MagicMock()
+    db.admin_users = users
+    with patch.object(admin_users_repo, "get_db", return_value=db), patch.object(
+        settings, "ADMIN_LOGIN_MAX_FAILURES", ceiling
+    ):
+        await admin_users_repo.record_failed_login("admin@x")
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [(2.5, 3), (float("nan"), 1), (float("inf"), 1), (-4.5, 1), ("²", 1), (None, 1), ("junk", 1), (" 7 ", 8)],
+)
+async def test_a_stored_count_that_is_not_a_whole_number_becomes_a_count(stored: object, expected: int) -> None:
+    """Test audit, 10 Nov 2026: ``$inc`` accepts 2.5, NaN and infinity, so they came back still not
+    a count and the lockout could never trip; ``"²".isdigit()`` is True but ``int("²")`` raised (a
+    500 on every failed login). Each is now rewritten as a whole count that includes this failure."""
+    users = _MongoLikeAdminUsers(stored)
+    await _one_failed_login(users, ceiling=100)
+    count = users.doc["failed_login_attempts"]
+    assert count == expected and isinstance(count, int) and not isinstance(count, bool)
+
+
+@pytest.mark.parametrize(("stored", "ceiling"), [(2.5, 3), (float("nan"), 1), ("2", 3)])
+async def test_a_repaired_count_at_the_ceiling_locks_and_resets(stored: object, ceiling: int) -> None:
+    users = _MongoLikeAdminUsers(stored)
+    await _one_failed_login(users, ceiling=ceiling)
+    assert isinstance(users.doc["locked_until"], datetime)
+    assert users.doc["failed_login_attempts"] == 0
+
+
+async def test_a_repair_that_loses_the_race_counts_this_failure_on_the_newer_value() -> None:
+    """The compare-and-set misses when another request repaired the count first: this failure is
+    then added with an ordinary ``$inc`` on the newer value, never written over it."""
+    users = _MongoLikeAdminUsers("junk")
+
+    def someone_repaired_it() -> None:
+        users.doc["failed_login_attempts"] = 5
+
+    users.before_cas = someone_repaired_it
+    await _one_failed_login(users, ceiling=100)
+    assert users.doc["failed_login_attempts"] == 6
