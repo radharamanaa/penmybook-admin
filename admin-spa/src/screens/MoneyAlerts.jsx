@@ -7,7 +7,8 @@ const FILTERS = [
   { key: 'ALL', label: 'All' },
 ]
 
-const SEVERITIES = [null, 'CRITICAL', 'WARNING']
+// Billing's AlertSeverity. INFO is for the record only (e.g. a partial plan refund that keeps the plan).
+const SEVERITIES = [null, 'CRITICAL', 'WARNING', 'INFO']
 
 const SEVERITY_BADGE = {
   CRITICAL: 'off',

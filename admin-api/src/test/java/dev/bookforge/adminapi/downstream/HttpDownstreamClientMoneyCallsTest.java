@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class HttpDownstreamClientMoneyCallsTest {
 
     private static final WireMockServer BILLING =
-            new WireMockServer(WireMockConfiguration.options().dynamicPort());
+            new WireMockServer(WireMockConfiguration.options().bindAddress("127.0.0.1").dynamicPort());
     private static final String CHALLENGE_ID = "7d3e2f0a-1111-4222-8333-944455556666";
     private static final String TOKEN = CHALLENGE_ID + "|refund|hash|9999999999|sig";
 
@@ -54,7 +54,7 @@ class HttpDownstreamClientMoneyCallsTest {
     void setUp() {
         BILLING.resetAll();
         ObjectMapper mapper = new ObjectMapper();
-        String base = "http://localhost:" + BILLING.port();
+        String base = "http://127.0.0.1:" + BILLING.port();
         client = new HttpDownstreamClient(
                 new DownstreamProperties(base, base, base, base),
                 new ServiceAccountTokenFactory(

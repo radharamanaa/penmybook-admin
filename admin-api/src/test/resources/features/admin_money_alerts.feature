@@ -24,6 +24,18 @@ Feature: Staff Money alerts list and acknowledge are platform-admin only
     Then the response status is 200
     And every money alert listed is "CRITICAL"
 
+  Scenario: The severity filter keeps only the for-the-record INFO alerts
+    Given a platform admin is signed in
+    And billing also has an open INFO money alert
+    When they view the open money alerts with severity "INFO"
+    Then the response status is 200
+    And every money alert listed is "INFO"
+
+  Scenario: An unknown severity is refused
+    Given a platform admin is signed in
+    When they view the open money alerts with severity "DEBUG"
+    Then the response status is 400
+
   Scenario: An unknown filter is refused
     Given a platform admin is signed in
     When they view money alerts with status "EVERYTHING"

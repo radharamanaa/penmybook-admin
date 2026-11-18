@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 
 /** Row key = action, or action:category for per-genre chapter prices. */
-const ACTIONS = [
+export const ACTIONS = [
   { value: 'CHAPTER_GENERATE:technical', action: 'CHAPTER_GENERATE', category: 'technical', label: 'Chapter — technical (¢/subtopic)' },
   { value: 'CHAPTER_GENERATE:science_fiction', action: 'CHAPTER_GENERATE', category: 'science_fiction', label: 'Chapter — science fiction (¢/subtopic)' },
   { value: 'CHAPTER_GENERATE:literary_fiction', action: 'CHAPTER_GENERATE', category: 'literary_fiction', label: 'Chapter — literary fiction (¢/subtopic)' },
@@ -17,6 +17,10 @@ const ACTIONS = [
   { value: 'PUBLISH_EPUB', action: 'PUBLISH_EPUB', category: null, label: 'Publish — EPUB' },
   // Owner, 2026-11-05: settable from $0 to $10 only (entitlements refuses more).
   { value: 'PUBLISH_LINKEDIN', action: 'PUBLISH_LINKEDIN', category: null, label: 'Publish — LinkedIn PDF ($0–$10)', maxCents: 1000 },
+  // Owner, 2026-11-11: the planner's AI picture, $0 to $5 (entitlements PRICE_CEILING_CENTS refuses more).
+  { value: 'BOT_AI_PICTURE', action: 'BOT_AI_PICTURE', category: null, label: 'Planner AI picture ($0–$5)', maxCents: 500 },
+  // PenBee's AI (GPT) picture. Entitlements sets no ceiling for it.
+  { value: 'IMAGE_GPT_REGEN', action: 'IMAGE_GPT_REGEN', category: null, label: 'PenBee AI picture' },
 ]
 
 const dollars = (cents) =>

@@ -54,7 +54,7 @@ class RefundFreezeApprovalTest {
     private static final String SIGNING_KEY = "dev-only-hs256-shared-secret-change-me";
     private static final String REFUND_PATH = "/internal/refund";
     private static final WireMockServer BILLING =
-            new WireMockServer(WireMockConfiguration.options().dynamicPort());
+            new WireMockServer(WireMockConfiguration.options().bindAddress("127.0.0.1").dynamicPort());
 
     @Mock private AuditEventWriter auditEventWriter;
     @Mock private AdminOtpService adminOtpService;
@@ -88,7 +88,7 @@ class RefundFreezeApprovalTest {
                         + "\"requestedCents\":2500,\"walletDebitedCents\":2500,\"replayed\":false}")));
         ObjectMapper mapper = new ObjectMapper();
         jwtProperties = new ServiceJwtProperties(SIGNING_KEY, "bookforge-internal", "admin-api");
-        String base = "http://localhost:" + BILLING.port();
+        String base = "http://127.0.0.1:" + BILLING.port();
         HttpDownstreamClient downstream = new HttpDownstreamClient(
                 new DownstreamProperties(base, base, base, base),
                 new ServiceAccountTokenFactory(jwtProperties, mapper),

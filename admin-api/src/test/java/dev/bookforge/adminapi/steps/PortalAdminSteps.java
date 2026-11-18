@@ -1581,6 +1581,20 @@ public class PortalAdminSteps {
         lastResponse = send(HttpMethod.GET, "/v1/admin/alerts?severity=" + severity, null);
     }
 
+    @Given("billing also has an open INFO money alert")
+    public void billingHasOpenInfoMoneyAlert() {
+        AdminWireMock.server().stubFor(get(urlPathEqualTo("/internal/admin/alerts"))
+                .atPriority(1)
+                .withQueryParam("status", equalTo("OPEN"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("[" + AdminWireMock.moneyAlertJson(AdminWireMock.OPEN_WARNING_ALERT_ID, "WARNING",
+                                        "2026-10-30T12:00:00Z", null, null, null) + ","
+                                + AdminWireMock.moneyAlertJson(UUID.randomUUID().toString(), "INFO",
+                                        "2026-10-30T11:30:00Z", null, null, null) + "]")));
+    }
+
     @When("they view money alerts with status {string}")
     public void viewMoneyAlertsWithStatus(String status) {
         lastResponse = send(HttpMethod.GET, "/v1/admin/alerts?status=" + status, null);
