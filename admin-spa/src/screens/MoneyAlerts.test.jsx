@@ -82,6 +82,13 @@ describe('MoneyAlerts', () => {
     expect(moneyAlerts).toHaveBeenLastCalledWith('OPEN', 'WARNING', 100)
   })
 
+  it('filters by the for-the-record INFO severity', async () => {
+    render(<MoneyAlerts />)
+    await screen.findByText('Refund shortfall')
+    await userEvent.click(screen.getByRole('button', { name: 'INFO' }))
+    expect(moneyAlerts).toHaveBeenLastCalledWith('OPEN', 'INFO', 100)
+  })
+
   it('a slow answer for an earlier filter never replaces the newest filter\'s rows', async () => {
     render(<MoneyAlerts />)
     await screen.findByText('Refund shortfall')

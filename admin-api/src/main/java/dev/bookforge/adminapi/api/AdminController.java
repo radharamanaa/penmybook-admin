@@ -220,7 +220,8 @@ public class AdminController {
     private static final Set<String> MONEY_ALERT_FILTERS =
             Set.of(MoneyAlertService.FILTER_OPEN, MoneyAlertService.FILTER_ALL);
     /** Billing's {@code AlertSeverity} values. */
-    private static final Set<String> MONEY_ALERT_SEVERITIES = Set.of("CRITICAL", "WARNING");
+    /** Billing's {@code AlertSeverity}; INFO is a for-the-record alert (e.g. a partial plan refund that keeps the plan). */
+    private static final Set<String> MONEY_ALERT_SEVERITIES = Set.of("CRITICAL", "WARNING", "INFO");
     private static final int MONEY_ALERT_MAX_LIMIT = MoneyAlertService.BILLING_PAGE;
 
     private final DownstreamClient downstream;

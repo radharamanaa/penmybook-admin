@@ -64,7 +64,7 @@ class RefundRetrySameApprovalTest {
     private static final String RETRY_SCENARIO = "retry";
     private static final String AFTER_TIMEOUT = "after-timeout";
     private static final WireMockServer BILLING =
-            new WireMockServer(WireMockConfiguration.options().dynamicPort());
+            new WireMockServer(WireMockConfiguration.options().bindAddress("127.0.0.1").dynamicPort());
 
     @Mock private AuditEventWriter auditEventWriter;
     @Mock private AdminOtpService adminOtpService;
@@ -95,7 +95,7 @@ class RefundRetrySameApprovalTest {
         ObjectMapper mapper = new ObjectMapper();
         ServiceJwtProperties jwtProperties =
                 new ServiceJwtProperties(SIGNING_KEY, "bookforge-internal", "admin-api");
-        String base = "http://localhost:" + BILLING.port();
+        String base = "http://127.0.0.1:" + BILLING.port();
         HttpDownstreamClient downstream = new HttpDownstreamClient(
                 new DownstreamProperties(base, base, base, base),
                 new ServiceAccountTokenFactory(jwtProperties, mapper),

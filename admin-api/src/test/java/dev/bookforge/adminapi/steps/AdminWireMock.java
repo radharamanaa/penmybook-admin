@@ -49,9 +49,9 @@ public class AdminWireMock {
 
     @BeforeAll
     public static void startMesh() {
-        server = new WireMockServer(options().dynamicPort());
+        server = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
         server.start();
-        String baseUrl = "http://localhost:" + server.port();
+        String baseUrl = "http://127.0.0.1:" + server.port();
         // Repoint admin-api's downstream clients (resolved by AdminService's no-arg constructor).
         System.setProperty("downstream.entitlements-url", baseUrl);
         System.setProperty("downstream.billing-url", baseUrl);
