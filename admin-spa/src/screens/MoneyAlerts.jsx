@@ -153,9 +153,14 @@ export default function MoneyAlerts() {
                   <td role="cell" data-label="Title">{row.subject || '—'}</td>
                   <td role="cell" data-label="Detail" style={{ maxWidth: 360, whiteSpace: 'pre-wrap' }}>
                     <div>{row.body || '—'}</div>
-                    <div className="mono" style={{ fontSize: 11 }}>
-                      {row.ownerType}/{row.ownerId}{row.paymentId ? ` · payment ${row.paymentId}` : ''}
-                    </div>
+                    {(row.ownerId || row.paymentId) && (
+                      <div className="mono" style={{ fontSize: 11 }}>
+                        {[
+                          row.ownerId ? `${row.ownerType}/${row.ownerId}` : null,
+                          row.paymentId ? `payment ${row.paymentId}` : null,
+                        ].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
                   </td>
                   <td role="cell" data-label="Created" className="mono">{fmtDate(row.createdAt)}</td>
                   <td role="cell" data-label="Acknowledged">

@@ -82,6 +82,30 @@ describe('MoneyAlerts', () => {
     expect(moneyAlerts).toHaveBeenLastCalledWith('OPEN', 'WARNING', 100)
   })
 
+  it('an alert with no owner or payment (a dead Stripe webhook) shows no stray "/" owner line', async () => {
+    moneyAlerts.mockResolvedValue({
+      degraded: false,
+      alerts: [{
+        ...OPEN_ALERT,
+        id: 'alert-dead-webhook',
+        alertType: 'STRIPE_WEBHOOK_DEAD',
+        subject: 'A Stripe webhook still fails after Stripe\'s 3-day window',
+        ownerType: null,
+        ownerId: null,
+        paymentId: null,
+      }],
+    })
+    render(<MoneyAlerts />)
+    const row = (await screen.findByText(/A Stripe webhook still fails/)).closest('tr')
+    expect(within(row).queryByText('/')).not.toBeInTheDocument()
+    expect(within(row).queryByText(/null/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the owner and payment on one line', async () => {
+    render(<MoneyAlerts />)
+    expect(await screen.findByText('USER/owner-1 · payment payment-1')).toBeInTheDocument()
+  })
+
   it('filters by the for-the-record INFO severity', async () => {
     render(<MoneyAlerts />)
     await screen.findByText('Refund shortfall')
