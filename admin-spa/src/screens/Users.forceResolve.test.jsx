@@ -80,6 +80,6 @@ describe('Users force-resolve reversed (C-17)', () => {
       'u1', PAYMENT_ID, 're_01 confirmed reversed', 'tok-abc',
     )
     expect(refund).not.toHaveBeenCalled()
-    expect(await screen.findByText(/restored 2500¢ to wallet/i)).toBeInTheDocument()
+    expect(await screen.findAllByText(/restored 2500¢ to wallet/i)).toHaveLength(2) // top banner + manage panel
   })
 })

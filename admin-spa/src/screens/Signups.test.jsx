@@ -25,6 +25,23 @@ describe('Signups', () => {
     api.listUsers.mockResolvedValue({ users: [ROW], total: 1 })
   })
 
+  it('Q1: shows each user\'s plan, Free when there is none', async () => {
+    api.listUsers.mockResolvedValue({
+      users: [
+        { ...ROW, subscriptionPlan: 'publisher' },
+        { ...ROW, userId: 'u-free', email: 'free@example.com', subscriptionPlan: null },
+        { ...ROW, userId: 'u-old', email: 'old@example.com' },
+      ],
+      total: 3,
+    })
+    renderScreen()
+
+    await screen.findByText('free@example.com')
+    expect(screen.getByRole('columnheader', { name: 'Plan' })).toBeInTheDocument()
+    expect(screen.getAllByRole('cell', { name: 'Publisher' })).toHaveLength(1)
+    expect(screen.getAllByRole('cell', { name: 'Free' })).toHaveLength(2)
+  })
+
   it('lists users with their signup time, status and a link to manage them', async () => {
     renderScreen()
 

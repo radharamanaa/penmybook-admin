@@ -1043,7 +1043,9 @@ public class HttpDownstreamClient implements DownstreamClient {
                 boolean admin = row.path("isPlatformAdmin").asBoolean(false);
                 String createdAtRaw = textOrNull(row, "createdAt");
                 Instant createdAt = createdAtRaw == null ? null : Instant.parse(createdAtRaw);
-                out.add(new UserSearchResultEntry(userId, email, accountStatus, admin, createdAt));
+                String subscriptionPlan = textOrNull(row, "subscriptionPlan");
+                out.add(new UserSearchResultEntry(userId, email, accountStatus, admin, createdAt,
+                        subscriptionPlan));
             }
         }
         return out;

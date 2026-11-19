@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event'
 
 const moneyAlerts = vi.hoisted(() => vi.fn())
 const acknowledgeMoneyAlert = vi.hoisted(() => vi.fn())
+const listAdmins = vi.hoisted(() => vi.fn())
 vi.mock('../api.js', () => ({
   api: {
+    listAdmins: (...a) => listAdmins(...a),
     moneyAlerts: (...a) => moneyAlerts(...a),
     acknowledgeMoneyAlert: (...a) => acknowledgeMoneyAlert(...a),
   },
@@ -45,6 +47,8 @@ describe('MoneyAlerts', () => {
   beforeEach(() => {
     moneyAlerts.mockReset()
     acknowledgeMoneyAlert.mockReset()
+    listAdmins.mockReset()
+    listAdmins.mockResolvedValue([])
     moneyAlerts.mockResolvedValue({ degraded: false, alerts: [OPEN_ALERT] })
   })
 
@@ -154,5 +158,48 @@ describe('MoneyAlerts', () => {
     render(<MoneyAlerts />)
     expect(await screen.findByText(/Billing did not answer/i)).toBeInTheDocument()
     expect(screen.queryByText(/No open alerts/i)).toBeNull()
+  })
+})
+
+describe('MoneyAlerts — who closed an alert (ADM-2, Q4) and what is emailed (Q3)', () => {
+  const ADMIN_ID = 'ad71e64e-0000-4000-8000-000000000001'
+  const SYSTEM_RESOLVER = '00000000-0000-4000-8000-0000000000b1'
+
+  beforeEach(() => {
+    moneyAlerts.mockReset()
+    listAdmins.mockReset()
+    listAdmins.mockResolvedValue([{ admin_uuid: ADMIN_ID, email: 'ops@x.io', role: 'admin' }])
+  })
+
+  async function closedRow(acknowledgedBy) {
+    moneyAlerts.mockResolvedValue({ degraded: false, alerts: [{ ...CLOSED_ALERT, acknowledgedBy }] })
+    render(<MoneyAlerts />)
+    return (await screen.findByText('Dispute in another currency')).closest('tr')
+  }
+
+  it('ADM-2: shows the acknowledging admin by email, not by id', async () => {
+    const row = await closedRow(ADMIN_ID)
+    expect(await within(row).findByText('ops@x.io')).toBeInTheDocument()
+    expect(within(row).queryByText(ADMIN_ID)).toBeNull()
+  })
+
+  it('ADM-2: falls back to the id when the admin list cannot name it', async () => {
+    listAdmins.mockRejectedValue(new Error('down'))
+    const row = await closedRow(ADMIN_ID)
+    expect(within(row).getByText(ADMIN_ID)).toBeInTheDocument()
+  })
+
+  it('Q4: an alert the system closed says so instead of an id', async () => {
+    const row = await closedRow(SYSTEM_RESOLVER)
+    expect(within(row).getByText('closed by the system')).toBeInTheDocument()
+    expect(within(row).queryByText(SYSTEM_RESOLVER)).toBeNull()
+  })
+
+  it('Q3: says which alerts are emailed and that the rest come in the daily digest', async () => {
+    moneyAlerts.mockResolvedValue({ degraded: false, alerts: [] })
+    render(<MoneyAlerts />)
+    expect(screen.getByText(/Critical ones, and some urgent warnings, are emailed; the rest come in the daily digest\./))
+      .toBeInTheDocument()
+    expect(screen.queryByText(/Critical ones are also emailed/)).toBeNull()
   })
 })

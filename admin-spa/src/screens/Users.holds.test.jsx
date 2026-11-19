@@ -40,6 +40,9 @@ const HELD = {
   unrecoveredCents: 126,
 }
 
+// Suspended with the wallet no longer frozen: a reactivation is offered (ADM-6).
+const SUSPENDED_ONLY = { ...HELD, walletFrozen: false, walletFrozenReason: null }
+
 async function manage() {
   render(
     <MemoryRouter>
@@ -83,6 +86,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
   })
 
   it('reactivates with a note, binding no params into the OTP', async () => {
+    accountState.mockResolvedValue(SUSPENDED_ONLY)
     await manage()
     const reactivate = await screen.findByRole('button', { name: /start otp reactivate account/i })
     expect(reactivate).toBeDisabled()
@@ -98,7 +102,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     expect(unsuspend).toHaveBeenCalledWith('u1', 'dispute won in Stripe', 'tok-abc',
       { acknowledgeWalletUnknown: false, resetContentStrikes: false })
     expect(refund).not.toHaveBeenCalled()
-    expect(await screen.findByText(/a@b\.co is ACTIVE again/i)).toBeInTheDocument()
+    expect(await screen.findAllByText(/a@b\.co is ACTIVE again/i)).toHaveLength(2) // top banner + manage panel
   })
 
   it('says the account is still held when the reactivation leaves a content review standing', async () => {
@@ -111,9 +115,9 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     await userEvent.type(screen.getByLabelText(/otp code/i), '123456')
     await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
 
-    expect(await screen.findByText(
+    expect(await screen.findAllByText(
       'a@b.co is still held for a content review. Tick “Reset content strikes” and reactivate again to lift it.',
-    )).toBeInTheDocument()
+    )).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByText(/again\.$/)).not.toBeInTheDocument()
     expect(screen.queryByText(/is SUSPENDED_FOR_REVIEW again/i)).not.toBeInTheDocument()
   })
@@ -136,7 +140,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
 
     expect(unfreezeWallet).toHaveBeenCalledWith('u1', 'dispute won in Stripe', 'tok-abc')
-    expect(await screen.findByText(/wallet unfrozen for a@b\.co/i)).toBeInTheDocument()
+    expect(await screen.findAllByText(/wallet unfrozen for a@b\.co/i)).toHaveLength(2) // top banner + manage panel
   })
 
   it('re-reads the hold after a failed lift so a lift that landed is not offered again', async () => {
@@ -148,7 +152,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     await userEvent.type(screen.getByLabelText(/otp code/i), '123456')
     await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
 
-    expect(await screen.findByText(/downstream_rejected/)).toBeInTheDocument()
+    expect(await screen.findAllByText(/downstream_rejected/)).toHaveLength(2) // top banner + manage panel
     expect(accountState).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('button', { name: /unfreeze wallet/i })).not.toBeInTheDocument()
   })
@@ -164,6 +168,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
   })
 
   it('brings the code box into view with the cursor in it on a desktop too', async () => {
+    accountState.mockResolvedValue(SUSPENDED_ONLY)
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = scrolled
     await manage()
@@ -175,6 +180,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
   })
 
   it('shows the new status in the list after a reactivation', async () => {
+    accountState.mockResolvedValue(SUSPENDED_ONLY)
     await manage()
     await userEvent.type(await screen.findByLabelText(/Why are you lifting the hold/), 'dispute won')
     await userEvent.click(screen.getByRole('button', { name: /Start OTP reactivate account/ }))
@@ -182,10 +188,11 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     searchUsers.mockResolvedValue([{ userId: 'u1', email: 'a@b.co', accountStatus: 'ACTIVE' }])
     await userEvent.click(screen.getByRole('button', { name: 'Verify & execute' }))
     expect(await screen.findByText('active')).toBeTruthy()
-    expect(screen.getByText(/is ACTIVE again/)).toBeTruthy()
+    expect(screen.getAllByText(/is ACTIVE again/)).toHaveLength(2)
   })
 
   it('refreshes the search that was run, not what the box holds now', async () => {
+    accountState.mockResolvedValue(SUSPENDED_ONLY)
     await manage()
     await userEvent.type(await screen.findByLabelText(/Why are you lifting the hold/), 'dispute won')
     await userEvent.click(screen.getByRole('button', { name: /Start OTP reactivate account/ }))
@@ -193,7 +200,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     await userEvent.type(await screen.findByLabelText(/OTP code/), '123456')
     searchUsers.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Verify & execute' }))
-    await screen.findByText(/is ACTIVE again/)
+    await screen.findAllByText(/is ACTIVE again/)
     expect(searchUsers).toHaveBeenCalledWith('a@')
   })
 
@@ -218,7 +225,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
       accountState.mockResolvedValue({ ...ACTIVE, accountStatus: 'SUSPENDED' })
       await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
       expect(suspend).toHaveBeenCalledWith('u1', NOTE, 'tok-abc')
-      expect(await screen.findByText('a@b.co is suspended.')).toBeInTheDocument()
+      expect(await screen.findAllByText('a@b.co is suspended.')).toHaveLength(2) // top banner + manage panel
       expect(await screen.findByRole('button', { name: /start otp reactivate account/i })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /start otp suspend account/i })).toBeNull()
     })
@@ -229,7 +236,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
       }))
       await startSuspend()
       await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
-      expect(await screen.findByText(/a@b\.co was not suspended: the account is banned/i)).toBeInTheDocument()
+      expect(await screen.findAllByText(/a@b\.co was not suspended: the account is banned/i)).toHaveLength(2) // top banner + manage panel
     })
 
     it.each([
@@ -239,7 +246,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
       suspend.mockRejectedValue(Object.assign(new Error('{"code":"x"}'), { status: 403, body: { code } }))
       await startSuspend()
       await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
-      expect(await screen.findByText(words)).toBeInTheDocument()
+      expect(await screen.findAllByText(words)).toHaveLength(2) // top banner + manage panel
       expect(screen.queryByLabelText(/otp code/i)).toBeNull()
     })
 
@@ -322,7 +329,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
   })
 
   it('shows the content strikes and resets them only when asked (L5)', async () => {
-    accountState.mockResolvedValue({ ...HELD, contentStrikes: 3 })
+    accountState.mockResolvedValue({ ...SUSPENDED_ONLY, contentStrikes: 3 })
     await manage()
 
     expect(await screen.findByText(/content strikes: 3/i)).toBeInTheDocument()
@@ -376,6 +383,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
   })
 
   it('offers the confirm when the reactivation comes back wallet_status_unknown', async () => {
+    accountState.mockResolvedValue(SUSPENDED_ONLY)
     unsuspend.mockRejectedValueOnce(Object.assign(new Error('Billing did not answer'),
       { status: 409, body: { code: 'wallet_status_unknown' } }))
     await manage()
@@ -389,6 +397,8 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
 
   it('shows the payment-hold refusal verbatim', async () => {
     const copy = "Unfreeze the wallet first — this account's wallet is frozen by a payment dispute or refund."
+    // An org wallet's freeze, or one that landed after the panel read the hold.
+    accountState.mockResolvedValue(SUSPENDED_ONLY)
     unsuspend.mockRejectedValueOnce(Object.assign(new Error(copy),
       { status: 409, body: { code: 'wallet_frozen_by_payment_hold', message: copy } }))
     await manage()
@@ -397,7 +407,7 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     await userEvent.type(screen.getByLabelText(/otp code/i), '123456')
     await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
 
-    expect(await screen.findByText(copy)).toBeInTheDocument()
+    expect(await screen.findAllByText(copy)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: /reactivate anyway/i })).not.toBeInTheDocument()
   })
 

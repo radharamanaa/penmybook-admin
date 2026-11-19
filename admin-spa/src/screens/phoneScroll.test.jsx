@@ -60,7 +60,7 @@ describe('phone scroll targets', () => {
     await userEvent.click(screen.getByRole('button', { name: /Start OTP top-up/i }))
     await userEvent.type(await screen.findByLabelText(/OTP code/i), '123456')
     await userEvent.click(screen.getByRole('button', { name: /Verify & execute/i }))
-    const banner = (await screen.findByText(/Code rejected/)).parentElement
+    const banner = (await screen.findAllByText(/Code rejected/))[0].parentElement
     expect(scrolledTo(banner)).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: /Verify & execute/i }))
     expect(scrolledTo(banner)).toHaveLength(2)

@@ -11,7 +11,9 @@ const TITLES = {
 }
 
 const BLURBS = {
-  tiers: 'Chapter limits, planning token caps, conversation caps, publish attempt cap.',
+  tiers:
+    'Chapter limits, planning token caps, conversation caps, publish attempt cap, team sign-up, ' +
+    'AI pictures, voice minutes and planner limits.',
   safety:
     'Azure severity thresholds, the kill switch, the semantic gate, Tier-2 + prompt shield. ' +
     'Pushes propagate near-instantly (cache bust).',

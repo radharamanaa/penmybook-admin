@@ -125,7 +125,7 @@ describe('Users payout: retry with the same approval', () => {
     await payOut()
     await user.click(await screen.findByRole('button', { name: RETRY }))
 
-    expect(await screen.findByText(COPY.replayed)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.replayed)).toHaveLength(2) // top banner + manage panel
     expect(refund).toHaveBeenCalledTimes(2)
     expect(refund.mock.calls[0]).toEqual(firstSend)
     expect(refund.mock.calls[1]).toEqual(retrySend)
@@ -146,7 +146,7 @@ describe('Users payout: retry with the same approval', () => {
     await user.click(screen.getByRole('button', { name: /verify & execute/i }))
     await user.click(await screen.findByRole('button', { name: RETRY }))
 
-    expect(await screen.findByText(COPY.paid)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.paid)).toHaveLength(2) // top banner + manage panel
     expect(refund.mock.calls[1]).toEqual(retrySend)
   })
 
@@ -156,33 +156,33 @@ describe('Users payout: retry with the same approval', () => {
     await payOut()
     await user.click(await screen.findByRole('button', { name: RETRY }))
 
-    expect(await screen.findByText(COPY.paid)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.paid)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
   it('names billing\'s clamped amount, not the asked one, on success', async () => {
     refund.mockResolvedValueOnce({ idempotentReplay: false, requestedCents: 500, walletDebitedCents: 500 })
     await payOut()
-    expect(await screen.findByText(`Refund issued for payment ${PAYMENT_ID}: 500¢ (plus any tax refunded with it).`)).toBeInTheDocument()
+    expect(await screen.findAllByText(`Refund issued for payment ${PAYMENT_ID}: 500¢ (plus any tax refunded with it).`)).toHaveLength(2) // top banner + manage panel
   })
 
   it('names what was paid, not the ask, on a shortfall payout, and says the request closed', async () => {
     refund.mockResolvedValueOnce({ idempotentReplay: false, requestedCents: 874, walletDebitedCents: 500 })
     await payOut()
-    expect(await screen.findByText(COPY.shortfall)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.shortfall)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByText(/Refund issued/)).toBeNull()
   })
 
   it('says nothing was refunded when the whole ask was already spent', async () => {
     refund.mockResolvedValueOnce({ idempotentReplay: false, requestedCents: 874, walletDebitedCents: 0 })
     await payOut()
-    expect(await screen.findByText(COPY.nothingLeft)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.nothingLeft)).toHaveLength(2) // top banner + manage panel
   })
 
   it('says a first-try replay paid nothing', async () => {
     refund.mockResolvedValueOnce({ idempotentReplay: true, requestedCents: 874, walletDebitedCents: 874 })
     await payOut()
-    expect(await screen.findByText(COPY.replayed)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.replayed)).toHaveLength(2) // top banner + manage panel
   })
 
   it('offers the same button again when the retry times out too', async () => {
@@ -194,7 +194,7 @@ describe('Users payout: retry with the same approval', () => {
     expect(await screen.findByText(COPY.retryTimedOut)).toBeInTheDocument()
     expect(screen.getByText(/this approval is still valid for 4:\d\d\./i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: RETRY }))
-    expect(await screen.findByText(COPY.replayed)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.replayed)).toHaveLength(2) // top banner + manage panel
     expect(refund.mock.calls.every((call) => call[4] === TOKEN)).toBe(true)
   })
 
@@ -259,7 +259,7 @@ describe('Users payout: retry with the same approval', () => {
     expect(busy).toBeDisabled()
     expect(busy).toHaveAttribute('aria-busy', 'true')
     await act(async () => { settle({ idempotentReplay: true }) })
-    expect(await screen.findByText(COPY.replayed)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.replayed)).toHaveLength(2) // top banner + manage panel
     expect(refund).toHaveBeenCalledTimes(2)
   })
 
@@ -318,7 +318,7 @@ describe('Users payout: retry with the same approval', () => {
       'Stripe refused the refund — nothing was paid.'))
     await payOut()
 
-    expect(await screen.findByText('Stripe refused the refund — nothing was paid.')).toBeInTheDocument()
+    expect(await screen.findAllByText('Stripe refused the refund — nothing was paid.')).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
@@ -328,7 +328,7 @@ describe('Users payout: retry with the same approval', () => {
     await payOut()
     await user.click(await screen.findByRole('button', { name: RETRY }))
 
-    expect(await screen.findByText(COPY.expired)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.expired)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
@@ -339,7 +339,7 @@ describe('Users payout: retry with the same approval', () => {
     await payOut()
     await user.click(await screen.findByRole('button', { name: RETRY }))
 
-    expect(await screen.findByText('Nothing left to refund on this payment.')).toBeInTheDocument()
+    expect(await screen.findAllByText('Nothing left to refund on this payment.')).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
@@ -347,7 +347,7 @@ describe('Users payout: retry with the same approval', () => {
     refund.mockRejectedValueOnce(apiError(502, { code: 'DOWNSTREAM_REJECTED' }, 'Payment was charged back.'))
     await payOut()
 
-    expect(await screen.findByText('Payment was charged back.')).toBeInTheDocument()
+    expect(await screen.findAllByText('Payment was charged back.')).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
@@ -358,7 +358,7 @@ describe('Users payout: retry with the same approval', () => {
 
     expect(await screen.findByText(COPY.notSent)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: RETRY }))
-    expect(await screen.findByText(COPY.paid)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.paid)).toHaveLength(2) // top banner + manage panel
     // Nothing reached billing the first time, so this is not a retry of a possible refund.
     expect(refund.mock.calls[1]).toEqual(firstSend)
   })
@@ -409,14 +409,14 @@ describe('Users payout: retry with the same approval', () => {
   it('says the approval was refused when billing refuses it on a first attempt', async () => {
     refund.mockRejectedValueOnce(apiError(403, { code: 'REFUND_STEP_UP_REFUSED' }))
     await payOut()
-    expect(await screen.findByText(COPY.stepUpRefused)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.stepUpRefused)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
   it('says the approval was refused when admin-api refuses it on a first attempt', async () => {
     refund.mockRejectedValueOnce(apiError(403, { code: 'step_up_invalid' }, '{"code":"step_up_invalid"}'))
     await payOut()
-    expect(await screen.findByText(COPY.stepUpRefused)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.stepUpRefused)).toHaveLength(2) // top banner + manage panel
   })
 
   it('locks every way to start another refund while a payout is in flight', async () => {
@@ -428,7 +428,7 @@ describe('Users payout: retry with the same approval', () => {
     expect(screen.getByRole('button', { name: /start otp refund/i })).toBeDisabled()
     expect(screen.getByLabelText(/refund amount \(cents\)/i)).toBeDisabled()
     await act(async () => { settle({ requestedCents: 874, walletDebitedCents: 874 }) })
-    expect(await screen.findByText(COPY.paid)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.paid)).toHaveLength(2) // top banner + manage panel
     expect(screen.getByRole('button', { name: /start otp refund/i })).toBeEnabled()
   })
 
@@ -471,7 +471,7 @@ describe('Users payout: retry with the same approval', () => {
 
     expect(await screen.findByText(COPY.billingError)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: RETRY }))
-    expect(await screen.findByText(COPY.replayed)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.replayed)).toHaveLength(2) // top banner + manage panel
     expect(refund.mock.calls[1]).toEqual(retrySend)
   })
 
@@ -500,7 +500,7 @@ describe('Users payout: retry with the same approval', () => {
     refund.mockRejectedValueOnce(apiError(502, { code: 'REFUND_DECLINED' }))
     await payOut()
 
-    expect(await screen.findByText(COPY.stripeDeclined)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.stripeDeclined)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
@@ -509,7 +509,7 @@ describe('Users payout: retry with the same approval', () => {
     refund.mockRejectedValueOnce(apiError(502, { code: 'DOWNSTREAM_REJECTED', message: copy }, copy))
     await payOut()
 
-    expect(await screen.findByText(copy)).toBeInTheDocument()
+    expect(await screen.findAllByText(copy)).toHaveLength(2) // top banner + manage panel
     expect(screen.queryByRole('button', { name: RETRY })).toBeNull()
   })
 
@@ -523,7 +523,7 @@ describe('Users payout: retry with the same approval', () => {
     await user.dblClick(screen.getByRole('button', { name: /verify & execute/i }))
 
     await act(async () => { settle({ verified: true, stepUpToken: TOKEN }) })
-    expect(await screen.findByText(COPY.paid)).toBeInTheDocument()
+    expect(await screen.findAllByText(COPY.paid)).toHaveLength(2) // top banner + manage panel
     expect(otpVerify).toHaveBeenCalledTimes(1)
     expect(refund).toHaveBeenCalledTimes(1)
   })

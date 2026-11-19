@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
+import { planLabel } from '../planLabel.js'
 
 const PAGE_SIZE = 50
 const SEARCH_PAUSE_MS = 300 // wait for a pause in typing, so each keystroke is not a request
@@ -123,6 +124,7 @@ export default function Signups() {
                     <th role="columnheader">Signed up</th>
                     <th role="columnheader">Email</th>
                     <th role="columnheader">Status</th>
+                    <th role="columnheader">Plan</th>
                     <th role="columnheader"></th>
                   </tr>
                 </thead>
@@ -132,6 +134,7 @@ export default function Signups() {
                       <td role="cell" data-label="Signed up">{signedUpAt(user.createdAt)}</td>
                       <td role="cell" data-label="Email">{user.email}</td>
                       <td role="cell" data-label="Status">{statusLabel(user.accountStatus)}</td>
+                      <td role="cell" data-label="Plan">{planLabel(user.subscriptionPlan)}</td>
                       <td role="cell">
                         <Link to={`/users?${new URLSearchParams({ ownerId: user.userId, ownerEmail: user.email })}`}>
                           Manage

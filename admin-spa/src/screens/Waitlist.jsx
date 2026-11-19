@@ -26,6 +26,9 @@ function formatExpiry(isoInstant) {
   return Number.isNaN(when.getTime()) ? 'automatically' : `on ${when.toISOString().slice(0, 10)}`
 }
 
+// Why Pre-admit is off: it uses one of this week's slots now.
+const NO_SLOTS_LEFT_COPY = 'No slots left this week — raise the weekly limit.'
+
 export default function Waitlist() {
   const [config, setConfig] = useState(null)
   const [limitDraft, setLimitDraft] = useState('')
@@ -184,6 +187,7 @@ export default function Waitlist() {
           <button type="submit" disabled={preAdmitBusy || !preAdmitEmail.trim() || remaining <= 0}>
             {preAdmitBusy ? 'Sending…' : 'Pre-admit'}
           </button>
+          {remaining <= 0 && <span className="sub">{NO_SLOTS_LEFT_COPY}</span>}
         </form>
         {preAdmits.length > 0 && (
           <>

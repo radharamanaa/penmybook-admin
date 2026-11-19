@@ -11,6 +11,9 @@
 import { CLIENT_TIMEOUT, NETWORK_ERROR } from './requestErrors.js'
 
 let _token = null
+
+// What a 401 means to the operator: the admin session ran out.
+export const SESSION_EXPIRED_COPY = 'Session expired — sign in again.'
 let _onAuthExpired = () => {}
 
 export function setToken(token) {
@@ -64,7 +67,7 @@ async function request(path, { method = 'GET', body, headers: extraHeaders, time
   if (resp.status === 401) {
     _token = null
     _onAuthExpired()
-    throw new ApiError(401, { detail: 'Session expired — sign in again.' })
+    throw new ApiError(401, { detail: SESSION_EXPIRED_COPY })
   }
   let json = null
   const text = await resp.text()
@@ -278,7 +281,7 @@ export const api = {
     if (resp.status === 401) {
       _token = null
       _onAuthExpired()
-      throw new ApiError(401, { detail: 'Session expired — sign in again.' })
+      throw new ApiError(401, { detail: SESSION_EXPIRED_COPY })
     }
     if (!resp.ok) {
       const text = await resp.text()

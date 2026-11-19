@@ -18,6 +18,16 @@ const SEVERITY_BADGE = {
 // Rows asked of admin-api per view.
 const ALERT_LIST_LIMIT = 100
 
+// Billing's AdminAlertService.SYSTEM_RESOLVER: the system closed an alert whose condition cleared.
+const SYSTEM_RESOLVER_ID = '00000000-0000-4000-8000-0000000000b1'
+const SYSTEM_RESOLVER_LABEL = 'closed by the system'
+
+// Who acknowledged: the admin's email when the admin list names the id, else the id itself.
+function acknowledgerLabel(acknowledgedBy, adminEmails) {
+  if (acknowledgedBy === SYSTEM_RESOLVER_ID) return SYSTEM_RESOLVER_LABEL
+  return adminEmails[acknowledgedBy] ?? acknowledgedBy
+}
+
 function fmtDate(value) {
   if (!value) return '—'
   const d = new Date(value)
@@ -40,6 +50,7 @@ export default function MoneyAlerts() {
   const [ackAlert, setAckAlert] = useState(null)
   const [ackNote, setAckNote] = useState('')
   const [ackBusy, setAckBusy] = useState(false)
+  const [adminEmails, setAdminEmails] = useState({}) // admin_uuid → email
   const ackRef = useRef(null)
   // Only the newest request may fill the table: a quick filter switch must not show one filter's
   // rows under another filter's buttons.
@@ -60,6 +71,17 @@ export default function MoneyAlerts() {
   }, [status, severity])
 
   useEffect(() => { load() }, [load])
+
+  // Names only: if the admin list does not load, the ids stay on screen.
+  useEffect(() => {
+    let live = true
+    api.listAdmins()
+      .then((admins) => {
+        if (live) setAdminEmails(Object.fromEntries(admins.map((a) => [a.admin_uuid, a.email])))
+      })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
 
   async function confirmAcknowledge() {
     if (!ackAlert || !ackNote.trim() || ackBusy) return
@@ -84,7 +106,7 @@ export default function MoneyAlerts() {
     <>
       <h1>Money alerts</h1>
       <p className="sub">
-        Money situations billing raised for a person to decide. Critical ones are also emailed.
+        Money situations billing raised for a person to decide. Critical ones, and some urgent warnings, are emailed; the rest come in the daily digest.
         Acknowledging moves no money — your note is the record of what you did.
       </p>
       {error && <div className="msg error" role="alert">{error}</div>}
@@ -167,7 +189,7 @@ export default function MoneyAlerts() {
                     {row.acknowledgedAt ? (
                       <>
                         <div className="mono">{fmtDate(row.acknowledgedAt)}</div>
-                        <div className="mono" style={{ fontSize: 11 }}>{row.acknowledgedBy}</div>
+                        <div className="mono" style={{ fontSize: 11 }}>{acknowledgerLabel(row.acknowledgedBy, adminEmails)}</div>
                         <div style={{ whiteSpace: 'pre-wrap' }}>{row.resolutionNote}</div>
                       </>
                     ) : '—'}

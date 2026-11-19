@@ -119,4 +119,18 @@ describe('Waitlist — pre-admit by email', () => {
     expect(screen.getByRole('button', { name: /^Pre-admit$/ })).toBeDisabled()
     expect(api.preAdmitEmail).not.toHaveBeenCalled()
   })
+
+  it('ADM-7: says why pre-admit is off when no weekly slots remain', async () => {
+    api.waitlistConfig.mockResolvedValue({ enabled: true, weeklyApprovalLimit: 0, admittedThisWeek: 0 })
+    render(<Waitlist />)
+    await screen.findByText('pending@example.com')
+    expect(screen.getByText('No slots left this week — raise the weekly limit.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pre-admit$/ })).toBeDisabled()
+  })
+
+  it('ADM-7: shows no slots message while slots remain', async () => {
+    render(<Waitlist />)
+    await screen.findByText('pending@example.com')
+    expect(screen.queryByText(/No slots left this week/)).toBeNull()
+  })
 })

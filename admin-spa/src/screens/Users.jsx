@@ -5,6 +5,8 @@ import { useScrollIntoViewOnPhone } from '../useScrollIntoViewOnPhone.js'
 import { useRevealOtp } from '../useRevealOtp.js'
 import { HoldNoteHint, HOLD_NOTE_MIN_LENGTH } from '../components/HoldNoteHint.jsx'
 import OrgHold from './OrgHold.jsx'
+import { actionErrorCopy, otpFailureCopy } from '../stepUpCopy.js'
+import { planLabel } from '../planLabel.js'
 import {
   REFUND_REASON, RefundRetryPanel, classifyRefundFailure, pendingRefundRetry,
   refundSuccessCopy, retryStillUsable, useNow,
@@ -128,13 +130,14 @@ export default function Users() {
           <div className="table-wrap">
             <table className="cards" role="table">
               <thead role="rowgroup">
-                <tr role="row"><th role="columnheader">Email</th><th role="columnheader">Status</th><th role="columnheader">User ID</th><th role="columnheader" /></tr>
+                <tr role="row"><th role="columnheader">Email</th><th role="columnheader">Status</th><th role="columnheader">Plan</th><th role="columnheader">User ID</th><th role="columnheader" /></tr>
               </thead>
               <tbody role="rowgroup">
                 {results.map((u) => (
                   <tr role="row" key={u.userId}>
                     <td role="cell" data-label="Email">{u.email}</td>
                     <td role="cell" data-label="Status">{statusBadge(u.accountStatus)}</td>
+                    <td role="cell" data-label="Plan">{planLabel(u.subscriptionPlan)}</td>
                     <td role="cell" data-label="User ID" className="mono">{u.userId}</td>
                     <td role="cell">
                       {u.accountStatus === 'WAITLISTED' && (
@@ -154,7 +157,7 @@ export default function Users() {
 
       {selected && (
         <div ref={actionsRef}>
-          <UserActions user={selected}
+          <UserActions key={selected.userId} user={selected}
                        initialPaymentId={linkedPaymentId}
                        initialRefundCents={linkedAmountCents}
                        initialRefundRequestId={linkedRequestId}
@@ -194,6 +197,9 @@ function holdKindLabel(state) {
 const WALLET_UNKNOWN_CONFIRM_COPY =
   "Billing did not answer, so we can't tell if the wallet is frozen. Reactivate anyway?"
 const WALLET_STATUS_UNKNOWN = 'wallet_status_unknown'
+// entitlements' own refusal (409 wallet_frozen_by_payment_hold), shown before a code is asked for.
+const WALLET_FROZEN_REACTIVATE_COPY =
+  "Unfreeze the wallet first — this account's wallet is frozen by a payment dispute or refund."
 
 function formatDollars(cents) {
   return `$${(cents / 100).toFixed(2)}`
@@ -226,6 +232,9 @@ function suspendFailureCopy(email, err) {
   return err.message
 }
 
+// What a suspension does to a paid plan (entitlements stops the renewal; a reactivation leaves it so).
+const SUSPEND_PLAN_COPY = 'Suspending also stops their plan from renewing; reactivating does not restart it.'
+
 function SuspendPanel({ state, note, onNoteChange, onSuspend }) {
   if (!state || state.accountStatus === 'SUSPENDED' || state.accountStatus === 'PURGED') return null
   if (!SUSPENDABLE_STATUSES.has(state.accountStatus)) {
@@ -242,6 +251,7 @@ function SuspendPanel({ state, note, onNoteChange, onSuspend }) {
       <button disabled={note.trim().length < HOLD_NOTE_MIN_LENGTH} onClick={onSuspend}>
         Start OTP suspend account
       </button>
+      <p className="sub">{SUSPEND_PLAN_COPY}</p>
     </div>
   )
 }
@@ -301,8 +311,11 @@ function HoldPanel({ state, note, onNoteChange, onReactivate, onUnfreeze, resetS
           </label>
         )}
         {suspended && (
-          <button disabled={!noteReady} onClick={onReactivate}>Start OTP reactivate account</button>
+          <button disabled={!noteReady || state.walletFrozen} onClick={onReactivate}>
+            Start OTP reactivate account
+          </button>
         )}
+        {suspended && state.walletFrozen && <p className="sub">{WALLET_FROZEN_REACTIVATE_COPY}</p>}
         {state.walletFrozen && (
           <button disabled={!noteReady} onClick={onUnfreeze}>Start OTP unfreeze wallet</button>
         )}
@@ -346,6 +359,8 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
   const [retrying, setRetrying] = useState(false)
   // A payout request is on the wire: no second refund may start from this screen meanwhile.
   const [payoutInFlight, setPayoutInFlight] = useState(false)
+  // The last result, also shown here next to the action (the page-top banner may be off-screen).
+  const [panelResult, setPanelResult] = useState(null) // {kind: 'ok' | 'error', message}
   // Refs, not state: a second click in the same tick must see the first one already running.
   const retryInFlight = useRef(false)
   const executeInFlight = useRef(false)
@@ -368,14 +383,25 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
 
   useEffect(() => { loadHoldState() }, [loadHoldState])
 
+  function done(message) {
+    setPanelResult({ kind: 'ok', message })
+    onDone(message)
+  }
+
+  function fail(message) {
+    setPanelResult({ kind: 'error', message })
+    onError(message)
+  }
+
   // `flags` ride in the request body, never in `params` (the OTP hash).
   async function startOtp(action, params, note = null, flags = null) {
     if (action === 'refund' && !params.forceResolve) setPendingRetry(null)
+    setPanelResult(null)
     try {
       const resp = await api.otpStart(action, user.userId, params)
       setOtp({ action, challengeId: resp.challengeId, params, note, flags })
       setCode('')
-    } catch (err) { onError(err.message) }
+    } catch (err) { fail(actionErrorCopy(err)) }
   }
 
   async function sendRefund(request, retryOfUnknownOutcome = false) {
@@ -397,7 +423,7 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
     setOtp(null)
     setPayoutInFlight(true)
     try {
-      onDone(refundSuccessCopy(await sendRefund(request), request))
+      done(refundSuccessCopy(await sendRefund(request), request))
     } catch (err) {
       const failure = classifyRefundFailure(err, { isRetry: false, priorMayHaveLanded: false })
       if (failure.retryable) {
@@ -405,7 +431,7 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
       } else if (failure.holdUntilExpiry) {
         setPendingRetry({ ...pendingRefundRetry(request, verifiedAtMs, failure), blocked: true })
       } else {
-        onError(failure.message)
+        fail(failure.message)
       }
     } finally {
       setPayoutInFlight(false)
@@ -423,7 +449,7 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
     try {
       const receipt = await sendRefund(pendingRetry.request, pendingRetry.mayHaveLanded)
       setPendingRetry(null)
-      onDone(refundSuccessCopy(receipt, pendingRetry.request))
+      done(refundSuccessCopy(receipt, pendingRetry.request))
     } catch (err) {
       const failure = classifyRefundFailure(err, {
         isRetry: true, priorMayHaveLanded: pendingRetry.mayHaveLanded,
@@ -437,7 +463,7 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
         setPendingRetry((current) => current && { ...current, message: failure.message, blocked: true })
       } else {
         setPendingRetry(null)
-        onError(failure.message)
+        fail(failure.message)
       }
     } finally {
       retryInFlight.current = false
@@ -458,7 +484,7 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
   async function verifyAndExecuteOnce() {
     try {
       const v = await api.otpVerify(otp.challengeId, code, otp.action, user.userId, otp.params)
-      if (!v.verified) { onError(`Code rejected: ${v.failureReason ?? 'invalid'}`); return }
+      if (!v.verified) { fail(otpFailureCopy(v.failureReason)); return }
       const verifiedAtMs = Date.now()
       if (otp.action === 'refund' && !otp.params.forceResolve) {
         await payOut(v.stepUpToken, verifiedAtMs)
@@ -466,37 +492,37 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
       }
       if (otp.action === 'grant_credit') {
         await api.grantCredits(user.userId, otp.params.amountCents, v.stepUpToken)
-        onDone(`Granted ${otp.params.amountCents}¢ to ${user.email}`)
+        done(`Granted ${otp.params.amountCents}¢ to ${user.email}`)
       } else if (otp.action === 'wallet_top_up') {
         await api.walletTopUp(user.userId, otp.params.amountCents, 'admin top-up', v.stepUpToken)
-        onDone(`Topped up ${otp.params.amountCents}¢ for ${user.email}`)
+        done(`Topped up ${otp.params.amountCents}¢ for ${user.email}`)
       } else if (otp.action === 'unsuspend') {
         const r = await api.unsuspend(user.userId, otp.note, v.stepUpToken, otp.flags)
         if (r.contentStrikesReset === false) {
-          onError(r.contentStrikesResetError)
+          fail(r.contentStrikesResetError)
         } else if (r.heldForContentReview) {
-          onDone(heldForContentReviewCopy(user.email))
+          done(heldForContentReviewCopy(user.email))
         } else {
-          onDone(`${user.email} is ${r.accountStatus} again.${r.contentStrikesReset ? ' Content strikes reset.' : ''}`)
+          done(`${user.email} is ${r.accountStatus} again.${r.contentStrikesReset ? ' Content strikes reset.' : ''}`)
         }
         setResetStrikes(false)
         await loadHoldState()
       } else if (otp.action === 'suspend') {
         await api.suspend(user.userId, otp.note, v.stepUpToken)
-        onDone(`${user.email} is suspended.`)
+        done(`${user.email} is suspended.`)
         setSuspendNote('')
         await loadHoldState()
       } else if (otp.action === 'set_platform_admin') {
         const r = await api.setPlatformAdmin(user.userId, otp.params.isPlatformAdmin, v.stepUpToken)
-        onDone(`is_platform_admin → ${r.isPlatformAdmin} for ${user.email}`)
+        done(`is_platform_admin → ${r.isPlatformAdmin} for ${user.email}`)
       } else if (otp.action === 'wallet_unfreeze') {
         const r = await api.unfreezeWallet(user.userId, otp.note, v.stepUpToken)
-        onDone(r.lifted ? `Wallet unfrozen for ${user.email}.` : `The wallet of ${user.email} was not frozen.`)
+        done(r.lifted ? `Wallet unfrozen for ${user.email}.` : `The wallet of ${user.email} was not frozen.`)
         await loadHoldState()
       } else if (otp.params.forceResolve) {
         const r = await api.forceResolveReversed(
           user.userId, otp.params.paymentId, otp.params.note, v.stepUpToken)
-        onDone(`Restored ${r.restoredCents}¢ to wallet for payment ${otp.params.paymentId}. Card is unchanged.`)
+        done(`Restored ${r.restoredCents}¢ to wallet for payment ${otp.params.paymentId}. Card is unchanged.`)
       }
       setOtp(null)
     } catch (err) {
@@ -508,12 +534,12 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
         return
       }
       if (otp.action === 'suspend') {
-        onError(suspendFailureCopy(user.email, err))
+        fail(suspendFailureCopy(user.email, err))
         setOtp(null) // the code is spent: a new attempt needs a new one
         await loadHoldState()
         return
       }
-      onError(err.message)
+      fail(actionErrorCopy(err))
       // A refused or timed-out lift may still have changed the hold (billing unfroze, then the
       // reply was lost): re-read it so the panel never offers a lift that is already done.
       if (otp.action === 'unsuspend' || otp.action === 'wallet_unfreeze') await loadHoldState()
@@ -651,6 +677,12 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
         already returned. If the card refund still stands, this donates
         the claw. Webhooks never auto-restore.
       </p>
+
+      {panelResult && (
+        <div className={`msg ${panelResult.kind}`} role="status" style={{ marginTop: 14 }}>
+          {panelResult.message}
+        </div>
+      )}
 
       {otp && (
         <div ref={otpRowRef} className="row" style={{ marginTop: 14 }}>
