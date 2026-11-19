@@ -7,6 +7,8 @@ import { HoldNoteHint, HOLD_NOTE_MIN_LENGTH } from '../components/HoldNoteHint.j
 import OrgHold from './OrgHold.jsx'
 import { actionErrorCopy, otpFailureCopy } from '../stepUpCopy.js'
 import { planLabel } from '../planLabel.js'
+
+export const REFUND_SWITCH_LOCKED_COPY = 'Finish or retry the pending refund first.'
 import {
   REFUND_REASON, RefundRetryPanel, classifyRefundFailure, pendingRefundRetry,
   refundSuccessCopy, retryStillUsable, useNow,
@@ -40,6 +42,8 @@ export default function Users() {
       : null
   ))
   const [error, setError] = useState(null)
+  // A payout of the open account may still be landing: opening another account would drop its retry.
+  const [refundSwitchLocked, setRefundSwitchLocked] = useState(false)
   const actionsRef = useRef(null)
   useScrollIntoViewOnPhone(actionsRef, selected, 'start')
   // Money results show at the page top; on a phone the operator is scrolled down at the
@@ -143,7 +147,10 @@ export default function Users() {
                       {u.accountStatus === 'WAITLISTED' && (
                         <button className="small" onClick={() => admit(u)}>Admit</button>
                       )}{' '}
-                      <button className="small ghost" onClick={() => setSelected(u)}>Manage</button>
+                      <button className="small ghost" onClick={() => setSelected(u)}
+                              disabled={refundSwitchLocked && u.userId !== selected?.userId}
+                              title={refundSwitchLocked && u.userId !== selected?.userId
+                                ? REFUND_SWITCH_LOCKED_COPY : undefined}>Manage</button>
                     </td>
                   </tr>
                 ))}
@@ -157,7 +164,9 @@ export default function Users() {
 
       {selected && (
         <div ref={actionsRef}>
+          {refundSwitchLocked && <p className="muted">{REFUND_SWITCH_LOCKED_COPY}</p>}
           <UserActions key={selected.userId} user={selected}
+                       onRefundLockChange={setRefundSwitchLocked}
                        initialPaymentId={linkedPaymentId}
                        initialRefundCents={linkedAmountCents}
                        initialRefundRequestId={linkedRequestId}
@@ -331,7 +340,7 @@ function HoldPanel({ state, note, onNoteChange, onReactivate, onUnfreeze, resetS
   )
 }
 
-function UserActions({ user, initialPaymentId = '', initialRefundCents = '', initialRefundRequestId = '',
+function UserActions({ user, onRefundLockChange = () => {}, initialPaymentId = '', initialRefundCents = '', initialRefundRequestId = '',
                        refundRequestIdReadOnly = false, onDone, onError }) {
   const [topUp, setTopUp] = useState('')
   const [grant, setGrant] = useState('')
@@ -368,6 +377,11 @@ function UserActions({ user, initialPaymentId = '', initialRefundCents = '', ini
   const retryOffered = retryStillUsable(pendingRetry, now)
   // While a payout may still be landing, a second OTP would be a new key = a second refund.
   const refundLocked = retryOffered || payoutInFlight || retrying
+  // The page keeps other accounts closed while this one's payout may still land (its retry lives here).
+  useEffect(() => {
+    onRefundLockChange(refundLocked)
+    return () => onRefundLockChange(false)
+  }, [refundLocked, onRefundLockChange])
 
   // Depends on the user only: the parent's onDone/onError are new functions on every render, so
   // reporting through them here would refetch on every parent render.
