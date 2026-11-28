@@ -350,7 +350,11 @@ export default function Analytics() {
                 {expanded && (
                   <tr id={detailId} className="usage-detail-row">
                     <td colSpan={BOOK_TABLE_COLUMNS}>
-                      <BookUsageDetail calls={row.calls} tokensByBucket={row.tokens_by_bucket} />
+                      <BookUsageDetail
+                        calls={row.calls}
+                        tokensByBucket={row.tokens_by_bucket}
+                        researchCostUsd={row.research_cost_usd}
+                      />
                     </td>
                   </tr>
                 )}

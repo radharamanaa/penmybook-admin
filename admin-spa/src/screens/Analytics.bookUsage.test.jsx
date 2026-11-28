@@ -151,6 +151,21 @@ describe('Analytics per-book calls and tokens', () => {
     expect(cellsOf(rowOf(tokensTable, 'Editing'))).toEqual(['Editing', '9,000', '8,000', '30'])
   })
 
+  it('shows research dollars when recorded and not recorded when the key is absent', async () => {
+    mockScreen([
+      { ...BOOK_WITH_USAGE, research_cost_usd: 0.0041, calls: { ...BOOK_WITH_USAGE.calls, perplexity_search_fast: 4, perplexity_answer: 2 } },
+      { ...BOOK_WITH_USAGE, book_id: 'book-old', book_title: 'Older', research_cost_usd: null },
+    ])
+    render(<Analytics />)
+    await expandBook('Alpha')
+    expect(screen.getByText('Research (Perplexity): $0.0041')).toBeInTheDocument()
+    expect(screen.getByText('fast search')).toBeInTheDocument()
+    expect(screen.getByText('answer')).toBeInTheDocument()
+    expect(screen.getByText(/compare dollars, not tokens/)).toBeInTheDocument()
+    await expandBook('Older')
+    expect(screen.getByText('Research (Perplexity): not recorded')).toBeInTheDocument()
+  })
+
   it('collapses again', async () => {
     mockScreen([BOOK_WITH_USAGE])
     render(<Analytics />)

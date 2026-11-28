@@ -15,6 +15,15 @@ const SYSTEM_LABELS = {
 const SYSTEM_ORDER = Object.keys(SYSTEM_LABELS)
 const FAILED_SUFFIX = '_failed'
 const MODE_SUFFIX = '_mode'
+const PERPLEXITY_DETAILS = [
+  ['perplexity_search_fast', 'fast search'],
+  ['perplexity_search_standard', 'standard search'],
+  ['perplexity_answer', 'answer'],
+  ['perplexity_empty', 'empty'],
+  ['perplexity_timeout', 'timeout'],
+]
+const PERPLEXITY_DETAIL_KEYS = new Set(PERPLEXITY_DETAILS.map(([key]) => key))
+const RESEARCH_TOKEN_NOTE = 'From 28 Nov 2026 research input tokens include search context; compare dollars, not tokens.'
 
 const BUCKET_LABELS = {
   generation: 'Writing',
@@ -47,7 +56,7 @@ function modeRows(modes) {
 export function callRows(calls) {
   if (!isPlainObject(calls)) return []
   const systems = Object.keys(calls).filter(
-    (key) => isCount(calls[key]) && !key.endsWith(FAILED_SUFFIX),
+    (key) => isCount(calls[key]) && !key.endsWith(FAILED_SUFFIX) && !PERPLEXITY_DETAIL_KEYS.has(key),
   )
   const ordered = [
     ...SYSTEM_ORDER.filter((key) => systems.includes(key)),
@@ -60,6 +69,9 @@ export function callRows(calls) {
       requests: calls[system],
       failed: isCount(calls[`${system}${FAILED_SUFFIX}`]) ? calls[`${system}${FAILED_SUFFIX}`] : 0,
       modes: modeRows(calls[`${system}${MODE_SUFFIX}`]),
+      perplexity: system === 'perplexity'
+        ? PERPLEXITY_DETAILS.filter(([key]) => isCount(calls[key]) && calls[key] > 0)
+        : [],
     }))
     .filter((row) => row.requests > 0 || row.failed > 0)
 }
@@ -74,7 +86,12 @@ export function tokenRows(tokensByBucket) {
   ].map((name) => ({ name, label: BUCKET_LABELS[name] ?? name, tokens: tokensByBucket[name] }))
 }
 
-function CallsTable({ rows }) {
+function researchDollars(researchCostUsd) {
+  if (typeof researchCostUsd !== 'number' || Number.isNaN(researchCostUsd)) return 'not recorded'
+  return `$${researchCostUsd.toFixed(4)}`
+}
+
+function CallsTable({ rows, calls }) {
   return (
     <div className="table-wrap">
       <table>
@@ -92,6 +109,13 @@ function CallsTable({ rows }) {
               <tr key={`${row.system}:${mode}`}>
                 <td className="sub-row">mode: <span className="mono">{mode}</span></td>
                 <td>{fmtCount(count)}</td>
+                <td>—</td>
+              </tr>
+            )),
+            ...row.perplexity.map(([key, label]) => (
+              <tr key={key}>
+                <td className="sub-row">{label}</td>
+                <td>{fmtCount(calls[key])}</td>
                 <td>—</td>
               </tr>
             )),
@@ -138,7 +162,7 @@ function TokensTable({ rows }) {
 }
 
 /** The expanded detail of one book row: calls by system + tokens by category. */
-export default function BookUsageDetail({ calls, tokensByBucket }) {
+export default function BookUsageDetail({ calls, tokensByBucket, researchCostUsd }) {
   const calledSystems = callRows(calls)
   const buckets = tokenRows(tokensByBucket)
   if (calledSystems.length === 0 && buckets.length === 0) {
@@ -149,14 +173,16 @@ export default function BookUsageDetail({ calls, tokensByBucket }) {
       <div>
         <h3>Calls by system</h3>
         {calledSystems.length > 0
-          ? <CallsTable rows={calledSystems} />
+          ? <CallsTable rows={calledSystems} calls={calls} />
           : <p className="sub">{NO_CALL_DATA}</p>}
+        <p className="sub">Research (Perplexity): {researchDollars(researchCostUsd)}</p>
       </div>
       <div>
         <h3>Tokens by category</h3>
         {buckets.length > 0
           ? <TokensTable rows={buckets} />
           : <p className="sub">{NO_TOKEN_DATA}</p>}
+        <p className="sub">{RESEARCH_TOKEN_NOTE}</p>
       </div>
     </div>
   )
