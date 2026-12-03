@@ -21,6 +21,10 @@ export const ACTIONS = [
   { value: 'BOT_AI_PICTURE', action: 'BOT_AI_PICTURE', category: null, label: 'Planner AI picture ($0–$5)', maxCents: 500 },
   // PenBee's AI (GPT) picture. Entitlements sets no ceiling for it.
   { value: 'IMAGE_GPT_REGEN', action: 'IMAGE_GPT_REGEN', category: null, label: 'PenBee AI picture' },
+  { value: 'PENCHAT_FIGURE', action: 'PENCHAT_FIGURE', category: null, label: 'PenChat figure ($0–$0.50)', maxCents: 50 },
+  { value: 'PENCHAT_EDIT', action: 'PENCHAT_EDIT', category: null, label: 'PenChat edit ($0–$0.25)', maxCents: 25 },
+  { value: 'PENCHAT_PICTURE', action: 'PENCHAT_PICTURE', category: null, label: 'PenChat picture ($0–$0.50)', maxCents: 50 },
+  { value: 'PENCHAT_CHAT', action: 'PENCHAT_CHAT', category: null, label: 'PenChat chat ($0–$1.00)', maxCents: 100 },
 ]
 
 const dollars = (cents) =>

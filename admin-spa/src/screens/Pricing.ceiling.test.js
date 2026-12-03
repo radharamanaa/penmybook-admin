@@ -36,3 +36,21 @@ describe('AI picture price rows (owner, 11 Nov 2026)', () => {
     expect(row('IMAGE_GPT_REGEN').maxCents).toBeUndefined()
   })
 })
+
+describe('PenChat credit prices and ceilings', () => {
+  const expectedRows = [
+    ['PENCHAT_FIGURE', 'PenChat figure ($0–$0.50)', 50],
+    ['PENCHAT_EDIT', 'PenChat edit ($0–$0.25)', 25],
+    ['PENCHAT_PICTURE', 'PenChat picture ($0–$0.50)', 50],
+    ['PENCHAT_CHAT', 'PenChat chat ($0–$1.00)', 100],
+  ]
+
+  it.each(expectedRows)('%s has an editable price with a %s ceiling', (value, label, maxCents) => {
+    const row = ACTIONS.find((action) => action.value === value)
+    expect(row).toMatchObject({ action: value, category: null, label, maxCents })
+    expect(ceilingError(ACTIONS, { [value]: String(maxCents) })).toBeNull()
+    expect(ceilingError(ACTIONS, { [value]: String(maxCents + 1) })).toBe(
+      `${label}: the highest allowed price is $${(maxCents / 100).toFixed(2)}.`,
+    )
+  })
+})

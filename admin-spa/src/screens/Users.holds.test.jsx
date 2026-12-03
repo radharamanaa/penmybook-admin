@@ -11,7 +11,6 @@ const unsuspend = vi.hoisted(() => vi.fn())
 const suspend = vi.hoisted(() => vi.fn())
 const unfreezeWallet = vi.hoisted(() => vi.fn())
 const refund = vi.hoisted(() => vi.fn())
-const setPlatformAdmin = vi.hoisted(() => vi.fn())
 
 vi.mock('../api.js', () => ({
   api: {
@@ -23,7 +22,6 @@ vi.mock('../api.js', () => ({
     suspend: (...a) => suspend(...a),
     unfreezeWallet: (...a) => unfreezeWallet(...a),
     refund: (...a) => refund(...a),
-    setPlatformAdmin: (...a) => setPlatformAdmin(...a),
   },
 }))
 
@@ -56,8 +54,7 @@ async function manage() {
 
 describe('Users — lifting a chargeback or review hold (F3)', () => {
   beforeEach(() => {
-    for (const fn of [otpStart, otpVerify, searchUsers, accountState, unsuspend, suspend, unfreezeWallet, refund,
-      setPlatformAdmin]) {
+    for (const fn of [otpStart, otpVerify, searchUsers, accountState, unsuspend, suspend, unfreezeWallet, refund]) {
       fn.mockReset()
     }
     searchUsers.mockResolvedValue([{ userId: 'u1', email: 'a@b.co', accountStatus: 'SUSPENDED_FOR_REVIEW' }])
@@ -411,17 +408,8 @@ describe('Users — lifting a chargeback or review hold (F3)', () => {
     expect(screen.queryByRole('button', { name: /reactivate anyway/i })).not.toBeInTheDocument()
   })
 
-  it('grants platform admin only through an OTP bound to the new value (O-5)', async () => {
-    setPlatformAdmin.mockResolvedValue({ userId: 'u1', isPlatformAdmin: true })
+  it('offers no way to promote or demote a platform admin (owner, 3 Dec 2026)', async () => {
     await manage()
-    await userEvent.click(await screen.findByRole('button', { name: /promote to platform admin/i }))
-
-    expect(setPlatformAdmin).not.toHaveBeenCalled()
-    expect(otpStart).toHaveBeenCalledWith('set_platform_admin', 'u1', { isPlatformAdmin: true })
-    await userEvent.type(screen.getByLabelText(/otp code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /verify & execute/i }))
-
-    expect(otpVerify).toHaveBeenCalledWith('ch-1', '123456', 'set_platform_admin', 'u1', { isPlatformAdmin: true })
-    expect(setPlatformAdmin).toHaveBeenCalledWith('u1', true, 'tok-abc')
+    expect(screen.queryByRole('button', { name: /platform admin/i })).not.toBeInTheDocument()
   })
 })

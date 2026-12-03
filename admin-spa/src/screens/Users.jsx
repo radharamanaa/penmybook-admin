@@ -526,9 +526,6 @@ function UserActions({ user, onRefundLockChange = () => {}, initialPaymentId = '
         done(`${user.email} is suspended.`)
         setSuspendNote('')
         await loadHoldState()
-      } else if (otp.action === 'set_platform_admin') {
-        const r = await api.setPlatformAdmin(user.userId, otp.params.isPlatformAdmin, v.stepUpToken)
-        done(`is_platform_admin → ${r.isPlatformAdmin} for ${user.email}`)
       } else if (otp.action === 'wallet_unfreeze') {
         const r = await api.unfreezeWallet(user.userId, otp.note, v.stepUpToken)
         done(r.lifted ? `Wallet unfrozen for ${user.email}.` : `The wallet of ${user.email} was not frozen.`)
@@ -558,11 +555,6 @@ function UserActions({ user, onRefundLockChange = () => {}, initialPaymentId = '
       // reply was lost): re-read it so the panel never offers a lift that is already done.
       if (otp.action === 'unsuspend' || otp.action === 'wallet_unfreeze') await loadHoldState()
     }
-  }
-
-  // O-5: granting or revoking platform admin is step-up gated, bound to this user and value.
-  function togglePlatformAdmin() {
-    startOtp('set_platform_admin', { isPlatformAdmin: !user.isPlatformAdmin })
   }
 
   function startReactivate(acknowledgeWalletUnknown) {
@@ -709,12 +701,6 @@ function UserActions({ user, onRefundLockChange = () => {}, initialPaymentId = '
           <button className="ghost" onClick={() => setOtp(null)}>Cancel</button>
         </div>
       )}
-
-      <div className="row" style={{ marginTop: 14 }}>
-        <button className="ghost" onClick={togglePlatformAdmin}>
-          {user.isPlatformAdmin ? 'Demote from platform admin' : 'Promote to platform admin'}
-        </button>
-      </div>
     </div>
   )
 }

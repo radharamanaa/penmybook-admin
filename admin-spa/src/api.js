@@ -122,13 +122,6 @@ export const api = {
       body: { amountCents, reason },
       headers: { 'X-Step-Up-Token': stepUpToken },
     }),
-  // Step-up gated (O-5): the token is bound to this user and this value.
-  setPlatformAdmin: (userId, isPlatformAdmin, stepUpToken) =>
-    request(`/api/v1/admin/users/${userId}`, {
-      method: 'PATCH',
-      body: { isPlatformAdmin },
-      headers: { 'X-Step-Up-Token': stepUpToken },
-    }),
   otpStart: (action, targetUserId, params) =>
     request('/api/v1/admin/otp/start', { method: 'POST', body: { action, targetUserId, params } }),
   otpVerify: (challengeId, code, action, targetUserId, params) =>
