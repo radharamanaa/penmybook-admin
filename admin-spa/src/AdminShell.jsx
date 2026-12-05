@@ -74,6 +74,8 @@ export function AdminShell({ adminEmail, onLogout, sections }) {
         {link('/', 'Operations', true)}
         {link('/analytics', 'Analytics')}
         {link('/feedback', 'Feedback')}
+        {link('/penchat-feedback', 'PenChat feedback')}
+        {link('/penchat-unmet-requests', 'PenChat unmet requests')}
         {link('/spend', 'Spend')}
         {REFUND_QUEUE_ENABLED && link('/refund-requests', 'Refund requests')}
         {/* Not behind the refund-queue flag: billing raises these whatever that flag says. */}

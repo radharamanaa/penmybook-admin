@@ -30,6 +30,7 @@ from api.routers.admin_users import router as admin_users_router
 from api.routers.analytics_proxy import router as analytics_proxy_router
 from api.routers.auth import router as auth_router
 from api.routers.feedback import router as feedback_router
+from api.routers.penchat import router as penchat_router
 from api.routers.health import router as health_router
 
 _logger = logging.getLogger(__name__)
@@ -72,3 +73,4 @@ app.include_router(admin_config_router, prefix="/admin")
 app.include_router(trusted_sites_router, prefix="/admin")
 app.include_router(analytics_proxy_router, prefix="/admin")
 app.include_router(feedback_router, prefix="/admin")
+app.include_router(penchat_router, prefix="/admin")

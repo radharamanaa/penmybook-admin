@@ -12,6 +12,8 @@ import Signups from './screens/Signups.jsx'
 import Waitlist from './screens/Waitlist.jsx'
 import Analytics from './screens/Analytics.jsx'
 import Feedback from './screens/Feedback.jsx'
+import PenchatFeedback from './screens/PenchatFeedback.jsx'
+import PenchatUnmetRequests from './screens/PenchatUnmetRequests.jsx'
 import Spend from './screens/Spend.jsx'
 import AdminAccounts from './screens/AdminAccounts.jsx'
 import Audit from './screens/Audit.jsx'
@@ -36,6 +38,8 @@ const router = createBrowserRouter([
       { path: '/waitlist', element: <Waitlist /> },
       { path: '/analytics', element: <Analytics /> },
       { path: '/feedback', element: <Feedback /> },
+      { path: '/penchat-feedback', element: <PenchatFeedback /> },
+      { path: '/penchat-unmet-requests', element: <PenchatUnmetRequests /> },
       { path: '/spend', element: <Spend /> },
       ...(REFUND_QUEUE_ENABLED
         ? [{ path: '/refund-requests', element: <RefundRequests /> }]

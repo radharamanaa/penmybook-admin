@@ -258,6 +258,17 @@ export const api = {
   // ── feedback triage (book_admin → bookforge.feedback) ──
   feedbackList: ({ page = 1, limit = 20 } = {}) =>
     request(`/py/admin/feedback/list?page=${page}&limit=${limit}`),
+  penchatFeedbackList: ({ page = 1, limit = 20, vote, kind } = {}) => {
+    const query = new URLSearchParams({ page, limit })
+    if (vote) query.set('vote', vote)
+    if (kind) query.set('kind', kind)
+    return request(`/py/admin/penchat/feedback/list?${query}`)
+  },
+  penchatUnmetRequestsList: ({ page = 1, limit = 20, kind } = {}) => {
+    const query = new URLSearchParams({ page, limit })
+    if (kind) query.set('kind', kind)
+    return request(`/py/admin/penchat/unmet-requests/list?${query}`)
+  },
   resolveFeedback: (feedbackId, note) =>
     request(`/py/admin/feedback/${encodeURIComponent(feedbackId)}/resolve`, {
       method: 'POST',
