@@ -41,6 +41,7 @@ describe('PenChat credit prices and ceilings', () => {
   const expectedRows = [
     ['PENCHAT_FIGURE', 'PenChat figure ($0–$0.50)', 50],
     ['PENCHAT_EDIT', 'PenChat edit ($0–$0.25)', 25],
+    ['PENCHAT_FREEFORM_EDIT', 'PenChat animation edit ($0–$1.00)', 100],
     ['PENCHAT_PICTURE', 'PenChat picture ($0–$0.50)', 50],
     ['PENCHAT_CHAT', 'PenChat chat ($0–$1.00)', 100],
   ]
