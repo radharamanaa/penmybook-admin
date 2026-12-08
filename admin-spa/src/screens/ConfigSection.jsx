@@ -82,9 +82,8 @@ export default function ConfigSection() {
     return meta?.type === 'number' && typeof v === 'string' ? Number(v) : v
   }
 
-  // Every knob renders as a <select> — no free-form input. The backend metadata
-  // supplies the type + the curated option set (enum members, true/false, or
-  // operator-friendly numeric steps within the knob's bounds).
+  // True/false and named choices are lists; every number is TYPED (owner, 8 Dec 2026: "Why not text boxes?"), inside
+  // its range, as a whole number or a decimal. The curator's preset steps stay as suggestions.
   function fieldFor(key) {
     const meta = config.metadata?.[key] ?? {}
     const value = draft[key] !== undefined ? draft[key] : effective(key)
@@ -100,15 +99,29 @@ export default function ConfigSection() {
       )
     }
 
+    if (meta.type === 'number') {
+      const whole = wholeNumber(meta)
+      const suggestions = `${key}-suggestions`
+      return (
+        <>
+          <input type="number" inputMode={whole ? 'numeric' : 'decimal'} className={dirty}
+                 min={meta.min} max={meta.max} step={whole ? '1' : 'any'} list={suggestions}
+                 aria-label={meta.description || key}
+                 value={value ?? ''}
+                 onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+          <datalist id={suggestions}>
+            {(meta.options ?? []).map((o) => <option key={String(o)} value={String(o)} />)}
+          </datalist>
+        </>
+      )
+    }
+
     const opts = meta.options ?? []
     if (opts.length) {
-      const isNum = meta.type === 'number'
-      // If the effective value isn't one of the curated options (e.g. a hand-set
-      // override or an env default off the list), surface it so it isn't lost.
       const inList = opts.map(String).includes(String(value))
       return (
         <select className={dirty} value={String(value ?? '')}
-                onChange={(e) => setDraft({ ...draft, [key]: isNum ? Number(e.target.value) : e.target.value })}>
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
           {!inList && value !== null && value !== undefined && value !== '' && (
             <option value={String(value)}>{String(value)} (current)</option>
           )}
@@ -116,17 +129,6 @@ export default function ConfigSection() {
             <option key={String(o)} value={String(o)}>{String(o)}</option>
           ))}
         </select>
-      )
-    }
-
-    // Bounded number box — cost-rate $ values (type number, no preset options).
-    // Raw string is stored so decimals type cleanly; coerced to a number at save.
-    if (meta.type === 'number') {
-      return (
-        <input type="number" inputMode="decimal" className={dirty}
-               min={meta.min} max={meta.max} step="0.01"
-               value={value ?? ''}
-               onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
       )
     }
 
@@ -216,4 +218,14 @@ function SettingRow({ name, field, meta, isOverridden, envDefault }) {
       <div className="value-cell">{field}</div>
     </>
   )
+}
+
+// Whole numbers or decimals: the curator says so (meta.integer, from the setting's real type). An older curator
+// without the flag: whole when the range ends and every preset step are whole (wrong only for a decimal setting
+// whose presets happen to be whole, which the curator's flag settles).
+export function wholeNumber(meta) {
+  if (typeof meta.integer === 'boolean') return meta.integer
+  const whole = (v) => typeof v === 'number' && Number.isInteger(v)
+  const opts = meta.options ?? []
+  return opts.length > 0 && opts.every(whole) && whole(meta.min) && whole(meta.max)
 }
