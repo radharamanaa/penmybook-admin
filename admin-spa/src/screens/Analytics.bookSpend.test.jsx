@@ -8,6 +8,7 @@ vi.mock('../api.js', () => ({
     analyticsLive: vi.fn(),
     analyticsBooksList: vi.fn(),
     analyticsGenreCounts: vi.fn(),
+    analyticsSourceAttribution: vi.fn(),
     spendByBooks: vi.fn(),
   },
 }))
@@ -32,6 +33,7 @@ describe('Analytics per-book customer spend (S1)', () => {
       this_week: { started: {}, finished: {} },
       weeks: [],
     })
+    api.analyticsSourceAttribution.mockResolvedValue({ days: [], sources: [], signups: [], first_chats: [] })
     api.analyticsBooksList.mockResolvedValue({
       total: 1,
       books: [{

@@ -67,6 +67,8 @@ export default function Analytics() {
   const [genreN, setGenreN] = useState(8)
   const [genreCounts, setGenreCounts] = useState(null)
   const [genreError, setGenreError] = useState(null)
+  const [sourceAttribution, setSourceAttribution] = useState(null)
+  const [sourceAttributionError, setSourceAttributionError] = useState(null)
   const [expandedBookIds, setExpandedBookIds] = useState(() => new Set())
 
   const toggleBookDetail = (bookId) => setExpandedBookIds((current) => {
@@ -134,6 +136,18 @@ export default function Analytics() {
 
   useEffect(() => { load() }, [load])
 
+  const loadSourceAttribution = useCallback(async () => {
+    setSourceAttributionError(null)
+    try {
+      setSourceAttribution(await api.analyticsSourceAttribution(period))
+    } catch (err) {
+      setSourceAttribution(null)
+      setSourceAttributionError(err.message || 'Source attribution failed')
+    }
+  }, [period])
+
+  useEffect(() => { loadSourceAttribution() }, [loadSourceAttribution])
+
   const loadGenre = useCallback(async () => {
     setGenreError(null)
     try {
@@ -149,6 +163,18 @@ export default function Analytics() {
   useEffect(() => { loadGenre() }, [loadGenre])
 
   const pageCount = Math.max(1, Math.ceil(bookTotal / 20))
+  const signupCounts = new Map((sourceAttribution?.signups ?? [])
+    .map((row) => [`${row.day}|${row.source}`, row.count]))
+  const firstChatCounts = new Map((sourceAttribution?.first_chats ?? [])
+    .map((row) => [`${row.day}|${row.product}|${row.source}`, row.count]))
+  const attributionRows = (sourceAttribution?.days ?? []).slice().reverse().flatMap((day) =>
+    (sourceAttribution?.sources ?? []).map((source) => ({
+      day,
+      source,
+      signups: signupCounts.get(`${day}|${source}`) ?? 0,
+      penchat: firstChatCounts.get(`${day}|penchat|${source}`) ?? 0,
+      pencreate: firstChatCounts.get(`${day}|pencreate|${source}`) ?? 0,
+    })))
 
   return (
     <>
@@ -162,6 +188,39 @@ export default function Analytics() {
             {PERIODS.map((p) => <option key={p} value={p}>{p.replaceAll('_', ' ')}</option>)}
           </select>
         </div>
+      </div>
+
+      <div className="panel">
+        <h2 style={{ marginTop: 0 }}>Signups and first chats by source</h2>
+        <p className="sub">Daily 22:00 IST reporting windows. First chat means the first model-reaching chat per account and product.</p>
+        {sourceAttributionError && <div className="msg error">{sourceAttributionError}</div>}
+        {!sourceAttribution && !sourceAttributionError && <p className="sub">Loading source attribution…</p>}
+        {sourceAttribution && (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reporting day</th>
+                  <th>Source</th>
+                  <th>Signups</th>
+                  <th>First PenChat chats</th>
+                  <th>First PenCreate chats</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attributionRows.map((row) => (
+                  <tr key={`${row.day}-${row.source}`}>
+                    <td className="mono">{row.day}</td>
+                    <td>{row.source}</td>
+                    <td>{row.signups}</td>
+                    <td>{row.penchat}</td>
+                    <td>{row.pencreate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {live && (

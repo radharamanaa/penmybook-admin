@@ -254,6 +254,8 @@ export const api = {
   },
   analyticsLive: () => request('/py/admin/analytics/live'),
   analyticsGenreCounts: (n = 8) => request(`/py/admin/analytics/genre-counts?n=${n}`),
+  analyticsSourceAttribution: (period = 'last_week') =>
+    request(`/py/admin/analytics/source-attribution?period=${encodeURIComponent(period)}`),
 
   // ── feedback triage (book_admin → bookforge.feedback) ──
   feedbackList: ({ page = 1, limit = 20 } = {}) =>

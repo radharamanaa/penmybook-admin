@@ -9,6 +9,7 @@ vi.mock('../api.js', () => ({
     analyticsLive: vi.fn(),
     analyticsBooksList: vi.fn(),
     analyticsGenreCounts: vi.fn(),
+    analyticsSourceAttribution: vi.fn(),
     spendByBooks: vi.fn(),
   },
 }))
@@ -59,6 +60,18 @@ function mockScreen(books) {
     this_week: { started: {}, finished: {} },
     weeks: [],
   })
+  api.analyticsSourceAttribution.mockResolvedValue({
+    days: ['2026-12-10'],
+    sources: ['direct', 'hn'],
+    signups: [
+      { day: '2026-12-10', source: 'direct', count: 1 },
+      { day: '2026-12-10', source: 'hn', count: 0 },
+    ],
+    first_chats: [
+      { day: '2026-12-10', product: 'penchat', source: 'direct', count: 1 },
+      { day: '2026-12-10', product: 'pencreate', source: 'hn', count: 2 },
+    ],
+  })
   api.analyticsBooksList.mockResolvedValue({ total: books.length, books })
   api.spendByBooks.mockResolvedValue({ degraded: false, charges: [] })
 }
@@ -76,6 +89,16 @@ const cellsOf = (tr) => within(tr).getAllByRole('cell').map((td) => td.textConte
 
 describe('Analytics per-book calls and tokens', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('shows daily source counts for signups and first chats by product', async () => {
+    mockScreen([])
+    render(<Analytics />)
+
+    expect(await screen.findByText('First PenChat chats')).toBeInTheDocument()
+    const table = screen.getAllByRole('table')[0]
+    expect(cellsOf(rowOf(table, 'direct'))).toEqual(['2026-12-10', 'direct', '1', '1', '0'])
+    expect(cellsOf(rowOf(table, 'hn'))).toEqual(['2026-12-10', 'hn', '0', '0', '2'])
+  })
 
   it('is collapsed by default and expands to both tables', async () => {
     mockScreen([BOOK_WITH_USAGE])

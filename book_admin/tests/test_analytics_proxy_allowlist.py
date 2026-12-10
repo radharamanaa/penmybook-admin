@@ -23,6 +23,7 @@ _UUID = "11111111-2222-4333-8444-555555555555"
         "live",
         "usage/lanes",
         "genre-counts",
+        "source-attribution",
         f"usage/by-user/{_UUID}",
         f"usage/by-org/{_UUID}",
     ],
