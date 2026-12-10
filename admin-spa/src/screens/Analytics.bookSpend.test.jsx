@@ -10,6 +10,7 @@ vi.mock('../api.js', () => ({
     analyticsGenreCounts: vi.fn(),
     analyticsSourceAttribution: vi.fn(),
     spendByBooks: vi.fn(),
+    pencreateSceneCosts: vi.fn(),
   },
 }))
 
@@ -56,6 +57,16 @@ describe('Analytics per-book customer spend (S1)', () => {
         publishCents: 50,
         otherCents: 25,
       }],
+    })
+    api.pencreateSceneCosts.mockResolvedValue({
+      product: 'pencreate',
+      chats: 0,
+      ai_picture_tokens: { llm_input_tokens: 0, image_output_tokens: 0 },
+      illustration_input_tokens: 0,
+      illustration_cached_input_tokens: 0,
+      illustration_cache_write_tokens: 0,
+      illustration_output_tokens: 0,
+      illustration_model_calls: 0,
     })
 
     render(<Analytics />)

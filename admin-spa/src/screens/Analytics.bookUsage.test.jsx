@@ -11,6 +11,7 @@ vi.mock('../api.js', () => ({
     analyticsGenreCounts: vi.fn(),
     analyticsSourceAttribution: vi.fn(),
     spendByBooks: vi.fn(),
+    pencreateSceneCosts: vi.fn(),
   },
 }))
 
@@ -74,6 +75,16 @@ function mockScreen(books) {
   })
   api.analyticsBooksList.mockResolvedValue({ total: books.length, books })
   api.spendByBooks.mockResolvedValue({ degraded: false, charges: [] })
+  api.pencreateSceneCosts.mockResolvedValue({
+    product: 'pencreate',
+    chats: 3,
+    ai_picture_tokens: { llm_input_tokens: 10, image_output_tokens: 4 },
+    illustration_input_tokens: 20,
+    illustration_cached_input_tokens: 5,
+    illustration_cache_write_tokens: 2,
+    illustration_output_tokens: 8,
+    illustration_model_calls: 1,
+  })
 }
 
 async function expandBook(title) {
@@ -98,6 +109,25 @@ describe('Analytics per-book calls and tokens', () => {
     const table = screen.getAllByRole('table')[0]
     expect(cellsOf(rowOf(table, 'direct'))).toEqual(['2026-12-10', 'direct', '1', '1', '0'])
     expect(cellsOf(rowOf(table, 'hn'))).toEqual(['2026-12-10', 'hn', '0', '0', '2'])
+  })
+
+  it('shows PenCreate scene-picture and illustration usage separately', async () => {
+    mockScreen([])
+    render(<Analytics />)
+
+    const heading = await screen.findByText('PenCreate scene usage (all time)')
+    const panel = heading.closest('.panel')
+    expect(within(panel).getByText('AI-picture scene')).toBeInTheDocument()
+    expect(within(panel).getByText('Illustration scene')).toBeInTheDocument()
+    expect(within(panel).getByText('1 model calls')).toBeInTheDocument()
+    expect(within(panel).getByText('PenCreate ledger rows')).toBeInTheDocument()
+    const rows = within(panel).getAllByRole('row')
+    expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'AI-picture scene', '14', '4 image output tokens',
+    ])
+    expect(within(rows[2]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'Illustration scene', '35', '1 model calls',
+    ])
   })
 
   it('is collapsed by default and expands to both tables', async () => {

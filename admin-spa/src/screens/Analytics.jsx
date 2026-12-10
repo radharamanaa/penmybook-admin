@@ -69,6 +69,8 @@ export default function Analytics() {
   const [genreError, setGenreError] = useState(null)
   const [sourceAttribution, setSourceAttribution] = useState(null)
   const [sourceAttributionError, setSourceAttributionError] = useState(null)
+  const [sceneCosts, setSceneCosts] = useState(null)
+  const [sceneCostsError, setSceneCostsError] = useState(null)
   const [expandedBookIds, setExpandedBookIds] = useState(() => new Set())
 
   const toggleBookDetail = (bookId) => setExpandedBookIds((current) => {
@@ -148,6 +150,16 @@ export default function Analytics() {
 
   useEffect(() => { loadSourceAttribution() }, [loadSourceAttribution])
 
+  useEffect(() => {
+    let active = true
+    api.pencreateSceneCosts()
+      .then((result) => { if (active) setSceneCosts(result) })
+      .catch((err) => {
+        if (active) setSceneCostsError(err.message || 'PenCreate scene usage failed')
+      })
+    return () => { active = false }
+  }, [])
+
   const loadGenre = useCallback(async () => {
     setGenreError(null)
     try {
@@ -217,6 +229,42 @@ export default function Analytics() {
                     <td>{row.pencreate}</td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2 style={{ marginTop: 0 }}>PenCreate scene usage (all time)</h2>
+        <p className="sub">Token and model-call totals from PenCreate chat cost rows; image-service token usage is distinct from illustration-model usage.</p>
+        {sceneCostsError && <div className="msg error">{sceneCostsError}</div>}
+        {!sceneCosts && !sceneCostsError && <p className="sub">Loading scene usage…</p>}
+        {sceneCosts && (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Scene work</th><th>Usage</th><th>Detail</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>AI-picture scene</td>
+                  <td>{Object.values(sceneCosts.ai_picture_tokens ?? {}).reduce((sum, value) => sum + value, 0).toLocaleString()}</td>
+                  <td>{(sceneCosts.ai_picture_tokens?.image_output_tokens ?? 0).toLocaleString()} image output tokens</td>
+                </tr>
+                <tr>
+                  <td>Illustration scene</td>
+                  <td>{(
+                    (sceneCosts.illustration_input_tokens ?? 0)
+                    + (sceneCosts.illustration_cached_input_tokens ?? 0)
+                    + (sceneCosts.illustration_cache_write_tokens ?? 0)
+                    + (sceneCosts.illustration_output_tokens ?? 0)
+                  ).toLocaleString()}</td>
+                  <td>{(sceneCosts.illustration_model_calls ?? 0).toLocaleString()} model calls</td>
+                </tr>
+                <tr>
+                  <td>PenCreate ledger rows</td>
+                  <td>—</td>
+                  <td>{(sceneCosts.chats ?? 0).toLocaleString()}</td>
+                </tr>
               </tbody>
             </table>
           </div>

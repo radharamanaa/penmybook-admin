@@ -7,10 +7,17 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 
 from app.db.repositories import penchat_repo
-from app.db.repositories.penchat_repo import FigureFeedbackPage, UnmetRequestsPage
+from app.db.repositories.penchat_repo import FigureFeedbackPage, PencreateSceneCosts, UnmetRequestsPage
 from app.services.auth import AdminPrincipal, require_admin
 
 router = APIRouter()
+
+
+@router.get("/penchat/scene-costs")
+async def pencreate_scene_costs(
+    _admin: AdminPrincipal = Depends(require_admin),
+) -> PencreateSceneCosts:
+    return await penchat_repo.pencreate_scene_costs()
 
 
 @router.get("/penchat/feedback/list")

@@ -271,6 +271,7 @@ export const api = {
     if (kind) query.set('kind', kind)
     return request(`/py/admin/penchat/unmet-requests/list?${query}`)
   },
+  pencreateSceneCosts: () => request('/py/admin/penchat/scene-costs'),
   resolveFeedback: (feedbackId, note) =>
     request(`/py/admin/feedback/${encodeURIComponent(feedbackId)}/resolve`, {
       method: 'POST',
