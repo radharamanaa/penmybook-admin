@@ -11,7 +11,7 @@ vi.mock('../api.js', () => ({
     analyticsGenreCounts: vi.fn(),
     analyticsSourceAttribution: vi.fn(),
     spendByBooks: vi.fn(),
-    pencreateSceneCosts: vi.fn(),
+    analyticsPenchatSpend: vi.fn(),
   },
 }))
 
@@ -75,16 +75,12 @@ function mockScreen(books) {
   })
   api.analyticsBooksList.mockResolvedValue({ total: books.length, books })
   api.spendByBooks.mockResolvedValue({ degraded: false, charges: [] })
-  api.pencreateSceneCosts.mockResolvedValue({
-    product: 'pencreate',
-    chats: 3,
-    ai_picture_tokens: { llm_input_tokens: 10, image_output_tokens: 4 },
-    illustration_input_tokens: 20,
-    illustration_cached_input_tokens: 5,
-    illustration_cache_write_tokens: 2,
-    illustration_output_tokens: 8,
-    illustration_model_calls: 1,
-  })
+  const row = {
+    day: '2026-12-10', product: 'pencreate', chat: 1, research: 0.1, figures: 0.2,
+    scene_pictures: 0.3, scene_illustrations: 0.4, animations: 0.5, diagram_animations: 0.6,
+    total: 3.1, animations_made: 2, per_animation: 1.55,
+  }
+  api.analyticsPenchatSpend.mockResolvedValue({ rows: [row], totals: [{ ...row, day: 'period' }] })
 }
 
 async function expandBook(title) {
@@ -111,23 +107,19 @@ describe('Analytics per-book calls and tokens', () => {
     expect(cellsOf(rowOf(table, 'hn'))).toEqual(['2026-12-10', 'hn', '0', '0', '2'])
   })
 
-  it('shows PenCreate scene-picture and illustration usage separately', async () => {
+  it('shows PenCreate spend and period totals', async () => {
     mockScreen([])
     render(<Analytics />)
 
-    const heading = await screen.findByText('PenCreate scene usage (all time)')
+    const heading = await screen.findByText('PenChat and PenCreate spend (USD)')
     const panel = heading.closest('.panel')
-    expect(within(panel).getByText('AI-picture scene')).toBeInTheDocument()
-    expect(within(panel).getByText('Illustration scene')).toBeInTheDocument()
-    expect(within(panel).getByText('1 model calls')).toBeInTheDocument()
-    expect(within(panel).getByText('PenCreate ledger rows')).toBeInTheDocument()
     const rows = within(panel).getAllByRole('row')
     expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'AI-picture scene', '14', '4 image output tokens',
+      '2026-12-10', 'PenCreate', '$1.00', '$0.10', '$0.20', '$0.30', '$0.40', '$0.50',
+      '$0.60', '$3.10', '2', '$1.55',
     ])
-    expect(within(rows[2]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'Illustration scene', '35', '1 model calls',
-    ])
+    expect(within(panel).getByText(/a chat's cost counts on the day/)).toBeInTheDocument()
+    expect(within(panel).getByText('Period total')).toBeInTheDocument()
   })
 
   it('is collapsed by default and expands to both tables', async () => {

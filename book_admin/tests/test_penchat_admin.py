@@ -30,31 +30,7 @@ def test_penchat_triage_routes_require_admin_authentication() -> None:
     client = TestClient(_app())
     assert client.get("/admin/penchat/feedback/list").status_code == 401
     assert client.get("/admin/penchat/unmet-requests/list").status_code == 401
-    assert client.get("/admin/penchat/scene-costs").status_code == 401
-
-
-def test_pencreate_scene_cost_route_returns_aggregate() -> None:
-    response_data = {
-        "product": "pencreate",
-        "chats": 3,
-        "ai_picture_tokens": {"llm_input_tokens": 12, "image_output_tokens": 4},
-        "illustration_input_tokens": 20,
-        "illustration_cached_input_tokens": 5,
-        "illustration_cache_write_tokens": 2,
-        "illustration_output_tokens": 8,
-        "illustration_model_calls": 1,
-    }
-    with patch("app.services.auth.admin_users_repo.get_by_uuid", new=AsyncMock(return_value={
-        "admin_uuid": _UUID, "email": "admin@example.test", "role": "admin", "token_version": 0,
-    })), patch(
-        "api.routers.penchat.penchat_repo.pencreate_scene_costs",
-        new=AsyncMock(return_value=response_data),
-    ) as scene_costs:
-        response = TestClient(_app()).get("/admin/penchat/scene-costs", headers=_auth())
-
-    assert response.status_code == 200
-    assert response.json() == response_data
-    scene_costs.assert_awaited_once_with()
+    assert client.get("/admin/penchat/scene-costs").status_code == 404
 
 
 def test_penchat_feedback_route_forwards_filters_and_pagination() -> None:
@@ -182,48 +158,6 @@ class _Database:
 
     def __getitem__(self, _name: str) -> _Collection:
         return self.collection
-
-
-def test_pencreate_scene_cost_repository_only_aggregates_pencreate_scene_fields() -> None:
-    pipeline: list[dict[str, object]] = []
-    row: dict[str, object] = {
-        "chats": 2,
-        "ai_picture_llm_input_tokens": 10,
-        "ai_picture_image_output_tokens": 4,
-        "illustration_input_tokens": 20,
-        "illustration_cached_input_tokens": 5,
-        "illustration_cache_write_tokens": 2,
-        "illustration_output_tokens": 8,
-        "illustration_model_calls": 1,
-    }
-
-    class Aggregation:
-        async def to_list(self, *, length: int | None) -> list[dict[str, object]]:
-            assert length == 1
-            return [row]
-
-    class SceneCollection:
-        def aggregate(self, stages: list[dict[str, object]]) -> Aggregation:
-            pipeline.extend(stages)
-            return Aggregation()
-
-    class SceneDatabase:
-        def __getitem__(self, name: str) -> SceneCollection:
-            assert name == "cogs_ledger"
-            return SceneCollection()
-
-    with patch.object(penchat_repo, "get_app_db", return_value=SceneDatabase()):
-        result = asyncio.run(penchat_repo.pencreate_scene_costs())
-
-    assert pipeline[0] == {"$match": {"_id": {"$regex": "^penchat:"}, "product": "pencreate"}}
-    group = pipeline[1]["$group"]
-    assert isinstance(group, dict)
-    assert group["illustration_input_tokens"] == {"$sum": "$penchat.scene.illustration.llm.input"}
-    assert group["ai_picture_llm_input_tokens"] == {"$sum": "$penchat.scene.ai_picture.image.llm_input_tokens"}
-    assert result["chats"] == 2
-    assert result["ai_picture_tokens"]["llm_input_tokens"] == 10
-    assert result["ai_picture_tokens"]["image_output_tokens"] == 4
-    assert result["illustration_model_calls"] == 1
 
 
 def test_feedback_repository_filters_and_projects_no_author_email() -> None:

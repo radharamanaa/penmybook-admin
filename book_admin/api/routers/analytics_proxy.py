@@ -20,7 +20,7 @@ from app.services.auth import AdminPrincipal, require_admin
 router = APIRouter()
 
 _ALLOWED = frozenset({
-    "conversations", "books", "books/list", "live", "usage/lanes", "genre-counts", "source-attribution",
+    "conversations", "books", "books/list", "live", "usage/lanes", "genre-counts", "source-attribution", "penchat-spend",
 })
 
 # Paths carrying a dynamic trailing id segment (exact-match can't express them).

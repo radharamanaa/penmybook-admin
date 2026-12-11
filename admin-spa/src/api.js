@@ -256,6 +256,8 @@ export const api = {
   analyticsGenreCounts: (n = 8) => request(`/py/admin/analytics/genre-counts?n=${n}`),
   analyticsSourceAttribution: (period = 'last_week') =>
     request(`/py/admin/analytics/source-attribution?period=${encodeURIComponent(period)}`),
+  analyticsPenchatSpend: (period = 'last_week') =>
+    request(`/py/admin/analytics/penchat-spend?period=${encodeURIComponent(period)}`),
 
   // ── feedback triage (book_admin → bookforge.feedback) ──
   feedbackList: ({ page = 1, limit = 20 } = {}) =>
@@ -271,7 +273,6 @@ export const api = {
     if (kind) query.set('kind', kind)
     return request(`/py/admin/penchat/unmet-requests/list?${query}`)
   },
-  pencreateSceneCosts: () => request('/py/admin/penchat/scene-costs'),
   resolveFeedback: (feedbackId, note) =>
     request(`/py/admin/feedback/${encodeURIComponent(feedbackId)}/resolve`, {
       method: 'POST',

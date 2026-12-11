@@ -16,6 +16,11 @@ const GENRE_N_MAX = 12
 const BOOK_TABLE_COLUMNS = 11
 
 const PERIODS = ['last_week', 'last_month', 'last_3_months', 'last_year']
+const SPEND_COLUMNS = [
+  ['chat', 'Chat'], ['research', 'Research'], ['figures', 'Figures'], ['scene_pictures', 'Scene pictures'],
+  ['scene_illustrations', 'Illustration scenes'], ['animations', 'Animations'],
+  ['diagram_animations', 'Diagram animations'], ['total', 'Total'],
+]
 
 /**
  * Cutover for per-book COGS vs charges: older books lack editor token COGS and
@@ -69,8 +74,8 @@ export default function Analytics() {
   const [genreError, setGenreError] = useState(null)
   const [sourceAttribution, setSourceAttribution] = useState(null)
   const [sourceAttributionError, setSourceAttributionError] = useState(null)
-  const [sceneCosts, setSceneCosts] = useState(null)
-  const [sceneCostsError, setSceneCostsError] = useState(null)
+  const [chatSpend, setChatSpend] = useState(null)
+  const [chatSpendError, setChatSpendError] = useState(null)
   const [expandedBookIds, setExpandedBookIds] = useState(() => new Set())
 
   const toggleBookDetail = (bookId) => setExpandedBookIds((current) => {
@@ -152,13 +157,15 @@ export default function Analytics() {
 
   useEffect(() => {
     let active = true
-    api.pencreateSceneCosts()
-      .then((result) => { if (active) setSceneCosts(result) })
+    setChatSpend(null)
+    setChatSpendError(null)
+    api.analyticsPenchatSpend(period)
+      .then((result) => { if (active) setChatSpend(result) })
       .catch((err) => {
-        if (active) setSceneCostsError(err.message || 'PenCreate scene usage failed')
+        if (active) setChatSpendError(err.message || 'PenChat spend failed')
       })
     return () => { active = false }
-  }, [])
+  }, [period])
 
   const loadGenre = useCallback(async () => {
     setGenreError(null)
@@ -236,35 +243,24 @@ export default function Analytics() {
       </div>
 
       <div className="panel">
-        <h2 style={{ marginTop: 0 }}>PenCreate scene usage (all time)</h2>
-        <p className="sub">Token and model-call totals from PenCreate chat cost rows; image-service token usage is distinct from illustration-model usage.</p>
-        {sceneCostsError && <div className="msg error">{sceneCostsError}</div>}
-        {!sceneCosts && !sceneCostsError && <p className="sub">Loading scene usage…</p>}
-        {sceneCosts && (
+        <h2 style={{ marginTop: 0 }}>PenChat and PenCreate spend (USD)</h2>
+        <p className="sub">Dollar amounts are recorded from the 10 Dec 2026 cost release onward; a chat&apos;s cost counts on the day its first reply was recorded, so a chat from before the release shows only what it cost after it. Tokens of failed or unsaved turns are not recorded. Animations count on the day they were drawn, so a day&apos;s cost per animation can be off when a chat runs past midnight; the period total is exact.</p>
+        {chatSpendError && <div className="msg error">{chatSpendError}</div>}
+        {!chatSpend && !chatSpendError && <p className="sub">Loading spend…</p>}
+        {chatSpend && (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Scene work</th><th>Usage</th><th>Detail</th></tr></thead>
+              <thead><tr><th>Day</th><th>Product</th>{SPEND_COLUMNS.map(([key, title]) => <th key={key}>{title}</th>)}<th>Animations made</th><th>Per animation</th></tr></thead>
               <tbody>
-                <tr>
-                  <td>AI-picture scene</td>
-                  <td>{Object.values(sceneCosts.ai_picture_tokens ?? {}).reduce((sum, value) => sum + value, 0).toLocaleString()}</td>
-                  <td>{(sceneCosts.ai_picture_tokens?.image_output_tokens ?? 0).toLocaleString()} image output tokens</td>
-                </tr>
-                <tr>
-                  <td>Illustration scene</td>
-                  <td>{(
-                    (sceneCosts.illustration_input_tokens ?? 0)
-                    + (sceneCosts.illustration_cached_input_tokens ?? 0)
-                    + (sceneCosts.illustration_cache_write_tokens ?? 0)
-                    + (sceneCosts.illustration_output_tokens ?? 0)
-                  ).toLocaleString()}</td>
-                  <td>{(sceneCosts.illustration_model_calls ?? 0).toLocaleString()} model calls</td>
-                </tr>
-                <tr>
-                  <td>PenCreate ledger rows</td>
-                  <td>—</td>
-                  <td>{(sceneCosts.chats ?? 0).toLocaleString()}</td>
-                </tr>
+                {[...(chatSpend.rows ?? []), ...(chatSpend.totals ?? [])].map((row) => (
+                  <tr key={`${row.day}-${row.product}`}>
+                    <td>{row.day === 'period' ? 'Period total' : row.day}</td>
+                    <td>{row.product === 'pencreate' ? 'PenCreate' : 'PenChat'}</td>
+                    {SPEND_COLUMNS.map(([key]) => <td key={key}>${row[key].toFixed(2)}</td>)}
+                    <td>{row.animations_made}</td>
+                    <td>{row.per_animation == null ? '—' : `$${row.per_animation.toFixed(2)}`}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
