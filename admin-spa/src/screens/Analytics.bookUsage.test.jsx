@@ -78,7 +78,7 @@ function mockScreen(books) {
   const row = {
     day: '2026-12-10', product: 'pencreate', chat: 1, research: 0.1, figures: 0.2,
     scene_pictures: 0.3, scene_illustrations: 0.4, animations: 0.5, diagram_animations: 0.6,
-    total: 3.1, animations_made: 2, per_animation: 1.55,
+    total: 3.1, animations_made: 2, unpriced_parts: 0, per_animation: 1.55,
   }
   api.analyticsPenchatSpend.mockResolvedValue({ rows: [row], totals: [{ ...row, day: 'period' }] })
 }
@@ -120,6 +120,24 @@ describe('Analytics per-book calls and tokens', () => {
     ])
     expect(within(panel).getByText(/a chat's cost counts on the day/)).toBeInTheDocument()
     expect(within(panel).getByText('Period total')).toBeInTheDocument()
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('warns when some costs could not be priced (audit, 11 Dec 2026)', async () => {
+    mockScreen([])
+    const row = {
+      day: '2026-12-10', product: 'pencreate', chat: 1, research: 0, figures: 0, scene_pictures: 0,
+      scene_illustrations: 0, animations: 0, diagram_animations: 0, total: 1, animations_made: 1,
+      unpriced_parts: 2, per_animation: 1,
+    }
+    api.analyticsPenchatSpend.mockResolvedValue({ rows: [row], totals: [{ ...row, day: 'period' }] })
+    render(<Analytics />)
+
+    const heading = await screen.findByText('PenChat and PenCreate spend (USD)')
+    const panel = heading.closest('.panel')
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      '2 costs in this period could not be priced; the totals are incomplete. See PENCHAT_COST_PRICING_FAILED in the curator logs.',
+    )
   })
 
   it('is collapsed by default and expands to both tables', async () => {

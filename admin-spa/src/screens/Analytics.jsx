@@ -16,6 +16,9 @@ const GENRE_N_MAX = 12
 const BOOK_TABLE_COLUMNS = 11
 
 const PERIODS = ['last_week', 'last_month', 'last_3_months', 'last_year']
+// Parts whose dollars could not be priced, summed over the period's total rows (audit, 11 Dec 2026).
+const unpricedParts = (spend) => (spend.totals ?? []).reduce((sum, row) => sum + (row.unpriced_parts ?? 0), 0)
+
 const SPEND_COLUMNS = [
   ['chat', 'Chat'], ['research', 'Research'], ['figures', 'Figures'], ['scene_pictures', 'Scene pictures'],
   ['scene_illustrations', 'Illustration scenes'], ['animations', 'Animations'],
@@ -247,6 +250,11 @@ export default function Analytics() {
         <p className="sub">Dollar amounts are recorded from the 10 Dec 2026 cost release onward; a chat&apos;s cost counts on the day its first reply was recorded, so a chat from before the release shows only what it cost after it. Tokens of failed or unsaved turns are not recorded. Animations count on the day they were drawn, so a day&apos;s cost per animation can be off when a chat runs past midnight; the period total is exact.</p>
         {chatSpendError && <div className="msg error">{chatSpendError}</div>}
         {!chatSpend && !chatSpendError && <p className="sub">Loading spend…</p>}
+        {chatSpend && unpricedParts(chatSpend) > 0 && (
+          <div className="msg error" role="alert">
+            {unpricedParts(chatSpend)} costs in this period could not be priced; the totals are incomplete. See PENCHAT_COST_PRICING_FAILED in the curator logs.
+          </div>
+        )}
         {chatSpend && (
           <div className="table-wrap">
             <table>
