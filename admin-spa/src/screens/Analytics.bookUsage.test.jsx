@@ -77,8 +77,8 @@ function mockScreen(books) {
   api.spendByBooks.mockResolvedValue({ degraded: false, charges: [] })
   const row = {
     day: '2026-12-10', product: 'pencreate', chat: 1, research: 0.1, figures: 0.2,
-    scene_pictures: 0.3, scene_illustrations: 0.4, animations: 0.5, diagram_animations: 0.6,
-    total: 3.1, animations_made: 2, unpriced_parts: 0, per_animation: 1.55,
+    scene_pictures: 0.3, scene_illustrations: 0.4, animations: 0.5, diagram_animations: 0.6, explainers: 0.7,
+    total: 3.8, animations_made: 2, unpriced_parts: 0, per_animation: 1.9,
   }
   api.analyticsPenchatSpend.mockResolvedValue({ rows: [row], totals: [{ ...row, day: 'period' }] })
 }
@@ -116,11 +116,22 @@ describe('Analytics per-book calls and tokens', () => {
     const rows = within(panel).getAllByRole('row')
     expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
       '2026-12-10', 'PenCreate', '$1.00', '$0.10', '$0.20', '$0.30', '$0.40', '$0.50',
-      '$0.60', '$3.10', '2', '$1.55',
+      '$0.60', '$0.70', '$3.80', '2', '$1.90',
     ])
     expect(within(panel).getByText(/a chat's cost counts on the day/)).toBeInTheDocument()
     expect(within(panel).getByText('Period total')).toBeInTheDocument()
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a dash for a spend part an older curator does not send (explainers, 13 Dec 2026)', async () => {
+    mockScreen([])
+    const { explainers: _left, ...older } = (await api.analyticsPenchatSpend()).rows[0]
+    api.analyticsPenchatSpend.mockResolvedValue({ rows: [older], totals: [{ ...older, day: 'period' }] })
+    render(<Analytics />)
+
+    const heading = await screen.findByText('PenChat and PenCreate spend (USD)')
+    const rows = within(heading.closest('.panel')).getAllByRole('row')
+    expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)[9]).toBe('—')
   })
 
   it('warns when some costs could not be priced (audit, 11 Dec 2026)', async () => {

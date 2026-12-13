@@ -22,7 +22,7 @@ const unpricedParts = (spend) => (spend.totals ?? []).reduce((sum, row) => sum +
 const SPEND_COLUMNS = [
   ['chat', 'Chat'], ['research', 'Research'], ['figures', 'Figures'], ['scene_pictures', 'Scene pictures'],
   ['scene_illustrations', 'Illustration scenes'], ['animations', 'Animations'],
-  ['diagram_animations', 'Diagram animations'], ['total', 'Total'],
+  ['diagram_animations', 'Diagram animations'], ['explainers', 'Explainers'], ['total', 'Total'],
 ]
 
 /**
@@ -264,7 +264,7 @@ export default function Analytics() {
                   <tr key={`${row.day}-${row.product}`}>
                     <td>{row.day === 'period' ? 'Period total' : row.day}</td>
                     <td>{row.product === 'pencreate' ? 'PenCreate' : 'PenChat'}</td>
-                    {SPEND_COLUMNS.map(([key]) => <td key={key}>${row[key].toFixed(2)}</td>)}
+                    {SPEND_COLUMNS.map(([key]) => <td key={key}>{row[key] == null ? '—' : `$${row[key].toFixed(2)}`}</td>)}
                     <td>{row.animations_made}</td>
                     <td>{row.per_animation == null ? '—' : `$${row.per_animation.toFixed(2)}`}</td>
                   </tr>
