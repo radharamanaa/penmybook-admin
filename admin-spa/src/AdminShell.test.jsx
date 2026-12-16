@@ -6,12 +6,13 @@ import { AdminShell } from './AdminShell.jsx'
 
 const SECTIONS = [{ key: 'tiers', label: 'Tiers & caps' }]
 
-function renderShell(path = '/') {
+function renderShell(path = '/signups') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<AdminShell adminEmail="ops@x.io" onLogout={() => {}} sections={SECTIONS} />}>
-          <Route path="/" element={<h1>Operations page</h1>} />
+          <Route path="/signups" element={<h1>Signups page</h1>} />
+          <Route path="/operations" element={<h1>Operations page</h1>} />
           <Route path="/analytics" element={<h1>Analytics page</h1>} />
         </Route>
       </Routes>
@@ -39,7 +40,7 @@ it('opens and closes the drawer from the menu button, moving focus in and back',
   await userEvent.click(menuButton())
   expect(isOpen(container)).toBe(true)
   expect(menuButton()).toHaveAttribute('aria-expanded', 'true')
-  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Operations' }))
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Signups' }))
   expect(container.querySelector('main')).toHaveAttribute('inert')
   expect(document.body.style.position).toBe('fixed')
   await userEvent.click(menuButton())
@@ -68,6 +69,14 @@ it('closes on the scrim, on Escape, and on a link tap including the current page
   await userEvent.click(screen.getByRole('link', { name: 'Analytics' }))
   expect(isOpen(container)).toBe(false)
   expect(screen.getByRole('heading', { name: 'Analytics page' })).toBeInTheDocument()
+})
+
+it('lists Signups first in the navigation', () => {
+  stubPhoneLayout(false)
+  renderShell()
+  const links = screen.getAllByRole('link').map((a) => a.textContent)
+  expect(links[0]).toBe('Signups')
+  expect(screen.getByRole('link', { name: 'Operations' })).toHaveAttribute('href', '/operations')
 })
 
 it('ignores Escape when the drawer is closed', () => {

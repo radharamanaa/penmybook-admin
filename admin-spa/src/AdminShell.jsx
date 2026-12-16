@@ -70,8 +70,12 @@ export function AdminShell({ adminEmail, onLogout, sections }) {
       )}
       <nav id="admin-nav" aria-label="Admin navigation" className="sidebar" ref={navRef}>
         <div className="brand">PenMyBook<small>admin control plane</small></div>
+        <div className="group">People</div>
+        {link('/signups', 'Signups')}
+        {link('/users', 'Users & money')}
+        {link('/waitlist', 'Waitlist')}
         <div className="group">Operate</div>
-        {link('/', 'Operations', true)}
+        {link('/operations', 'Operations')}
         {link('/analytics', 'Analytics')}
         {link('/feedback', 'Feedback')}
         {link('/penchat-feedback', 'PenChat feedback')}
@@ -87,10 +91,6 @@ export function AdminShell({ adminEmail, onLogout, sections }) {
         {link('/trusted-sites', 'Trusted sites')}
         {link('/pricing', 'Pricing & billing')}
         {link('/system', 'System (read-only)')}
-        <div className="group">People</div>
-        {link('/signups', 'Signups')}
-        {link('/users', 'Users & money')}
-        {link('/waitlist', 'Waitlist')}
         <div className="group">Govern</div>
         {link('/accounts', 'Admin accounts')}
         {link('/audit', 'Audit log')}
