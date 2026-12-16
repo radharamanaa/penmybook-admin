@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
+import { tierLabel } from '../planLabel.js'
 
 const PAGE_SIZE = 20
 
@@ -105,7 +106,7 @@ export default function PenchatFeedback() {
                 <td>{item.target || '—'}</td>
                 <td>{item.vote === 'up' ? 'Good figure' : item.vote === 'down' ? 'Not right' : '—'}</td>
                 <td style={{ maxWidth: 320, whiteSpace: 'pre-wrap' }}>{item.comment || '—'}</td>
-                <td>{item.plan || '—'}</td>
+                <td>{tierLabel(item.plan)}</td>
                 <td className="mono">{item.user_id || '—'}</td>
               </tr>
             ))}

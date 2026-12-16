@@ -8,7 +8,7 @@ import java.util.UUID;
  * {@code accountStatus} (e.g. ACTIVE / WAITLISTED) drives the operator's approve-by-email flow
  * (admin control plane D11). {@code isPlatformAdmin} is best-effort — entitlements has no
  * platform-admin concept yet, so it is currently always false (Phase-4 scaffolding).
- * {@code subscriptionPlan} is entitlements' effective paid plan ({@code writer} / {@code publisher});
+ * {@code subscriptionPlan} is entitlements' effective paid plan ({@code primer} / {@code writer} / {@code publisher});
  * null means Free.
  */
 public record UserSearchResultEntry(

@@ -18,7 +18,7 @@ const result = {
     figure_kind: 'molecule',
     vote: 'down',
     comment: 'Labels are clipped.',
-    plan: 'writer',
+    plan: 'paid',
     created_at: '2026-12-04T10:00:00Z',
   }],
   total: 1,
@@ -37,7 +37,8 @@ describe('PenchatFeedback', () => {
     render(<PenchatFeedback />)
     expect(await screen.findByText('Labels are clipped.')).toBeInTheDocument()
     expect(screen.getByText('author-id')).toBeInTheDocument()
-    expect(screen.getByText('writer')).toBeInTheDocument()
+    expect(screen.getByText('Writer')).toBeInTheDocument()
+    expect(screen.queryByText('paid')).not.toBeInTheDocument()
     expect(screen.queryByText('author@example.test')).not.toBeInTheDocument()
     const counts = screen.getByRole('region', { name: 'Counts by figure kind' })
     expect(within(counts).getByText('3')).toBeInTheDocument()

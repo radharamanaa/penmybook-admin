@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
+import { tierLabel } from '../planLabel.js'
 
 const PAGE_SIZE = 20
 
@@ -80,7 +81,7 @@ export default function PenchatUnmetRequests() {
                 <td className="mono">{fmtDate(item.created_at)}</td>
                 <td>{item.kind || '—'}</td>
                 <td>{item.summary || '—'}</td>
-                <td>{item.plan || '—'}</td>
+                <td>{tierLabel(item.plan)}</td>
                 <td className="mono">{item.user_id || '—'}</td>
               </tr>
             ))}
